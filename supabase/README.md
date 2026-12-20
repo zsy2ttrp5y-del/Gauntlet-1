@@ -7,6 +7,7 @@ One Supabase project (free plan) backs both games.
 - **Roles**: owner (only one), admin (ban, mute, kick, level maker, admin panel), event staff (kick, load levels), level editor (load and make levels). Only the owner can give or take roles. The database enforces all of this, not just the pages.
 - **Kicks** are sent live on the private Realtime channel `games-live` and are never saved.
 - **staff.html** is the staff page: players table for staff, roles table for the owner only.
+- The old admin code is gone: the admin panel opens only for the owner and admins.
 
 ## Adding Airsoft
 Load supabase-js, sign in anonymously with the same `storageKey: 'gauntlet-auth'`, call `rpc('game_hello', {p_game: 'airsoft'})` on start and every minute, then:

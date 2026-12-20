@@ -841,10 +841,10 @@ function openCrate(id){const c=id=='bag'?BAG:id=='sp'?SP:CR.find(q=>q.id==id),o=
  $('cre').onclick=()=>{if(it.k=='ch')S.ch=it.id;else S.bsk=it.id;save();$('cre').disabled=true;$('cre').textContent='Equipped'};
  $('crb').onclick=()=>{toMenu();$('menu').classList.remove('on');shopV='crate';shopMsg='';renderShop();$('shop').classList.add('on')}}
 // ---------- admin panel ----------
-const CODE='834283';
 function closeAdm(){$('adm').classList.remove('on');paused=false;if(state=='menu')renderMenu()}
 function renderAdm(){
  const a=$('adm');
+ try{if(!adm&&window.GNT&&GNT.me&&GNT.me.perms&&GNT.me.perms.admin_panel)adm=1}catch(e){}
  a.innerHTML=adm?`<h1>Admin</h1><div class="row"><input id="lv" type="number" min="1" max="${TOTAL}" value="${lvl}"><button class="p" id="go">Go to level</button></div>
  <div class="row"><b>Teleport in this level</b></div>
  <div class="row"><input id="tp" type="range" min="0" max="100" value="0" style="width:160px"><span id="tpv">0%</span><button class="p" id="tpg">Teleport</button></div>
@@ -853,10 +853,10 @@ function renderAdm(){
  <div class="row"><button id="uc">Unlock all characters</button><button id="ua">Unlock all cosmetics</button><button id="cn">+1000 coins</button></div>
  <div class="row"><button id="rin">&#9733; Replay intro</button><button id="up" style="display:none"></button></div>
  <div class="row"><button id="ucr"></button></div><div class="row"><button id="ib"></button></div>${S.allpk?'':'<div class="row"><button id="clm">&#127873; Claim every pack item (one time only)</button></div>'}<div class="row"><b>Unban</b></div><div class="row"><button id="ubc">Unban creator</button><button id="ubt">Unban from AI helpers</button></div><div class="row"><button id="uba">Reset live chat age check</button><button id="utk">Refill AI tokens</button><button id="utb"></button></div><div id="ubs" style="font-size:12px"></div><div id="am"></div><button id="ax">Close</button>`
- :`<h1>Admin</h1><div>Enter the code</div><div class="row"><input id="cd" type="password" inputmode="numeric" autocomplete="off"><button class="p" id="ok">Enter</button></div><div id="am"></div><button id="ax">Close</button>`;
+ :`<h1>Admin</h1><div>The admin panel is only for the owner and admins. If you have that role, it opens by itself.</div><div id="am"></div><button id="ax">Close</button>`;
  a.classList.add('on');$('ax').onclick=closeAdm;
  const msg=t=>{$('am').textContent=t};
- if(!adm){const tryCode=()=>{if($('cd').value.trim()===CODE){adm=1;renderAdm()}else msg('Wrong code')};$('ok').onclick=tryCode;$('cd').onkeydown=e=>{if(e.key=='Enter')tryCode()};$('cd').focus();return}
+ if(!adm)return;
  const ubst=()=>{const cb=Math.max(0,(S.ban||0)-Date.now()),ch=Math.max(0,(S.cby||0)-Date.now());$('ubs').textContent='Creator: '+(cb>0?'banned, '+Math.ceil(cb/864e5)+' day(s) left':'not banned')+(S.st?' ('+S.st+' strikes)':'')+'. AI helpers (chat and Spark AI): '+(ch>0?'locked, '+Math.ceil(ch/864e5)+' day(s) left':'open')+(S.cst?' ('+S.cst+' strikes)':'')+'.'};ubst();
  $('ubc').onclick=()=>{S.ban=0;S.st=0;S.sw=0;save();ubst();msg('Creator ban removed and strikes reset.')};
  $('ubt').onclick=()=>{S.cby=0;S.cst=0;save();ubst();msg('AI helpers unbanned (chat, Spark AI and live chat) and strikes reset.')};
@@ -3843,7 +3843,7 @@ function openStaff(){var me=G.me;if(!me||!me.role)return;var p=me.perms||{};
   else if(a=='load'){try{openFiles(2)}catch(e){}}
   else if(a=='adm'){try{adm=1;paused=true;renderAdm()}catch(e){}}}}
 function idLine(){try{var m=document.getElementById('menu');if(!m||!G.me)return;var x=document.getElementById('gpid');if(!x){x=el('<div id="gpid" style="font-size:12px;opacity:.75;margin:2px 0 10px"></div>');m.appendChild(x)}x.innerHTML='Your player ID: <b>'+esc(G.me.code)+'</b>'+(G.me.role?' &middot; '+esc(NAMES[G.me.role]||G.me.role):'')}catch(e){}}
-function apply(me){G.me=me;if(me.ban)showBan(me.ban);else clearBan();applyMute(me.mute);staffBtn();idLine()}
+function apply(me){G.me=me;try{if(!(me.perms&&me.perms.admin_panel))adm=0}catch(e){}if(me.ban)showBan(me.ban);else clearBan();applyMute(me.mute);staffBtn();idLine()}
 async function hello(){var r=await G.sb.rpc('game_hello',{p_game:'gauntlet'});if(r.error)throw r.error;apply(r.data);return r.data}
 async function live(){try{await G.sb.realtime.setAuth();G.ch=G.sb.channel('games-live',{config:{private:true}});G.ch.on('broadcast',{event:'mod'},function(m){var p=m&&m.payload||{};if(!G.me||p.code!==G.me.code)return;if(p.type==='kick')kicked();else if(p.type==='check')hello().catch(function(){})}).subscribe()}catch(e){}}
 async function start(){
