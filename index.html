@@ -907,11 +907,14 @@ function win(){
 function openFiles(adm){mAdm=adm;paused=false;state='menu';['menu','shop','won','adm'].forEach(i=>$(i).classList.remove('on'));renderFiles();$('mkr').classList.add('on')}
 function renderFiles(){
  const f=FL(),max=mAdm?TOTAL:Math.max(1,Math.min(TOTAL,S.un||1));
+ if(mAdm==2){$('mkr').innerHTML=`<h1>Load levels</h1><div style="font-size:12px;opacity:.8">Event staff: you can load any level or saved file, but not make or change levels.</div><div class="row">Level <input id="fl" type="number" min="1" max="${TOTAL}" value="1" style="width:80px"><button class="p" data-f="loadn">Load</button></div><h2 style="margin:6px 0 0">Saved files</h2>${f.length?f.map((q,i)=>`<div class="it"><b>${q.name}</b><button data-f="play" data-i="${i}">Load</button></div>`).join(''):'<div style="opacity:.7">No saved files on this device.</div>'}<div class="row"><button data-f="back">Back</button></div>`;return}
  $('mkr').innerHTML=`<h1>Level maker</h1><div class="row"><button class="p" data-f="new">+ Blank level</button></div><div class="row">Start from level <input id="fl" type="number" min="1" max="${max}" value="1" style="width:80px"><button data-f="copy">Copy &amp; edit</button></div><div style="font-size:12px;opacity:.8">${mAdm?'Admin: any level works.':'You can copy levels you have unlocked (1 to '+max+').'}</div><h2 style="margin:6px 0 0">My files</h2>${f.length?f.map((q,i)=>`<div class="it"><b>${q.name}</b><button data-f="play" data-i="${i}">Play</button><button data-f="edit" data-i="${i}">Edit</button><button data-f="share" data-i="${i}">Share</button><button data-f="del" data-i="${i}">Delete</button></div>`).join(''):'<div style="opacity:.7">No files yet. Make one!</div>'}<div class="row"><button data-f="back">Back</button></div>`}
 $('mkr').addEventListener('click',e=>{
  const b=e.target.closest&&e.target.closest('button');if(!b||!b.dataset.f)return;
  const a=b.dataset.f,i=+b.dataset.i,f=FL();mkArm=a=='del'?mkArm:'';
- if(a=='back'){$('mkr').classList.remove('on');if(mAdm){paused=true;renderAdm()}else renderMenu()}
+ if(a=='back'){$('mkr').classList.remove('on');if(mAdm==1){paused=true;renderAdm()}else renderMenu()}
+ else if(a=='loadn'&&mAdm==2){$('mkr').classList.remove('on');start(Math.max(1,Math.min(TOTAL,parseInt($('fl').value)||1)))}
+ else if(mAdm==2&&a!='play')return;
  else if(a=='new')openEditor(blank(),null);
  else if(a=='copy'){const n=Math.max(1,Math.min(mAdm?TOTAL:(S.un||1),parseInt($('fl').value)||1));openEditor(clone(build(n)),null,'Level '+n+' copy')}
  else if(a=='play'){const q=f[i];if(!q)return;paused=false;cust=1;cname=q.name;lvl=1;L=clone(q.data);T=0;clock=0;deaths=0;flash=0;spawn();state='play';['mkr','menu','shop','won'].forEach(k=>$(k).classList.remove('on'));$('back').style.display='block';$('pad').classList.add('on')}
@@ -3808,4 +3811,48 @@ window.dhPlans=function(){
 document.addEventListener('click',e=>{const t=e.target;if(t&&t.id=='lvu'){e.preventDefault();window.dhUsage()}if(t===ov)hide()});
 setInterval(()=>T.refresh(),5000);setTimeout(()=>T.refresh(),300);
 })();
-</script></body></html>
+</script>
+<script>
+/* ---------- Gauntlet staff: roles, bans, mutes and live kicks (Supabase) ---------- */
+(function(){
+var GURL='https://kmidijqohuhguykidors.supabase.co',GKEY='sb_publishable_SZ03gV7EjuekS5QpSR6fkw_T4aytzEY';
+var G=window.GNT={me:null,sb:null,ch:null};
+var NAMES={owner:'Owner',admin:'Admin',event_staff:'Event staff',level_editor:'Level editor'};
+function el(h){var d=document.createElement('div');d.innerHTML=h;return d.firstElementChild}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function when(u){if(!u)return 'forever';try{return new Date(u).toLocaleString()}catch(e){return String(u)}}
+function cover(id,html){var o=document.getElementById(id);if(o)o.remove();o=el('<div id="'+id+'" style="position:fixed;inset:0;z-index:2147483000;background:rgba(10,12,30,.96);color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;font:16px system-ui;text-align:center"><div style="max-width:460px;background:#1d2246;border:4px solid #ff5d5d;border-radius:18px;padding:22px">'+html+'</div></div>');document.body.appendChild(o);return o}
+function stopPlay(){try{if(typeof state!='undefined'&&state!='menu')toMenu()}catch(e){}try{['adm','mkr','shop','won','set'].forEach(function(i){var x=document.getElementById(i);if(x)x.classList.remove('on')})}catch(e){}}
+function showBan(b){stopPlay();cover('gban','<div style="font-size:44px">&#128683;</div><h2 style="margin:6px 0">You are banned from Gauntlet</h2><p>Banned until: <b>'+esc(when(b.until))+'</b></p>'+(b.reason?'<p>Reason: '+esc(b.reason)+'</p>':'')+'<p style="font-size:13px;opacity:.85">Your player ID is <b>'+esc(G.me&&G.me.code)+'</b>. If you think this is a mistake, ask on the Gauntlet Discord.</p>')}
+function clearBan(){var o=document.getElementById('gban');if(o)o.remove()}
+function applyMute(m){try{if(m){var t=m.until?Date.parse(m.until):Date.now()+50*365*864e5;if(S.gmu!==t){S.cby=Math.max(S.cby||0,t);S.gmu=t;save()}}else if(S.gmu){if(S.cby===S.gmu)S.cby=0;delete S.gmu;save()}}catch(e){}}
+function kicked(){if(G.me&&G.me.role==='owner')return;stopPlay();var o=cover('gkick','<div style="font-size:44px">&#128098;</div><h2 style="margin:6px 0">You were kicked</h2><p>A Gauntlet staff member kicked you from the game.</p><button id="gkok" style="font:bold 16px system-ui;padding:8px 18px;border-radius:12px;border:0;background:#ffd54a;cursor:pointer">OK</button>');o.querySelector('#gkok').onclick=function(){location.reload()}}
+function staffBtn(){var b=document.getElementById('gstb');var r=G.me&&G.me.role;if(!r){if(b)b.remove();return}if(!b){b=el('<button id="gstb" title="Staff" style="position:fixed;left:8px;bottom:8px;z-index:30;font:bold 13px system-ui;padding:5px 10px;border-radius:10px;border:2px solid #ffd54a;background:#1d2246;color:#ffd54a;cursor:pointer;opacity:.85">&#128737; Staff</button>');b.onclick=openStaff;document.body.appendChild(b)}}
+function openStaff(){var me=G.me;if(!me||!me.role)return;var p=me.perms||{};
+ var h='<h2 style="margin:0 0 4px">&#128737; Staff</h2><div style="margin-bottom:10px">You are <b>'+esc(NAMES[me.role]||me.role)+'</b> &middot; ID <b>'+esc(me.code)+'</b></div><div style="display:flex;flex-direction:column;gap:8px">';
+ if(p.kick||p.ban||p.mute)h+='<button data-s="page">Open staff page (kick'+(p.ban?', ban, mute':'')+(p.roles?', roles':'')+')</button>';
+ if(p.levels_make)h+='<button data-s="make">Level maker (all levels)</button>';
+ else if(p.levels_load)h+='<button data-s="load">Load levels</button>';
+ if(p.admin_panel)h+='<button data-s="adm">Admin panel</button>';
+ h+='<button data-s="x">Close</button></div>';
+ var o=cover('gstf',h);o.firstElementChild.style.borderColor='#ffd54a';
+ [].forEach.call(o.querySelectorAll('button'),function(b){b.style.cssText='font:bold 15px system-ui;padding:8px 14px;border-radius:12px;border:0;background:#ffd54a;color:#222;cursor:pointer'});
+ o.onclick=function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;var a=b.dataset.s;o.remove();
+  if(a=='page')window.open('staff.html','_blank','noopener');
+  else if(a=='make'){try{openFiles(3)}catch(e){}}
+  else if(a=='load'){try{openFiles(2)}catch(e){}}
+  else if(a=='adm'){try{adm=1;paused=true;renderAdm()}catch(e){}}}}
+function idLine(){try{var m=document.getElementById('menu');if(!m||!G.me)return;var x=document.getElementById('gpid');if(!x){x=el('<div id="gpid" style="font-size:12px;opacity:.75;margin:2px 0 10px"></div>');m.appendChild(x)}x.innerHTML='Your player ID: <b>'+esc(G.me.code)+'</b>'+(G.me.role?' &middot; '+esc(NAMES[G.me.role]||G.me.role):'')}catch(e){}}
+function apply(me){G.me=me;if(me.ban)showBan(me.ban);else clearBan();applyMute(me.mute);staffBtn();idLine()}
+async function hello(){var r=await G.sb.rpc('game_hello',{p_game:'gauntlet'});if(r.error)throw r.error;apply(r.data);return r.data}
+async function live(){try{await G.sb.realtime.setAuth();G.ch=G.sb.channel('games-live',{config:{private:true}});G.ch.on('broadcast',{event:'mod'},function(m){var p=m&&m.payload||{};if(!G.me||p.code!==G.me.code)return;if(p.type==='kick')kicked();else if(p.type==='check')hello().catch(function(){})}).subscribe()}catch(e){}}
+async function start(){
+ try{G.sb=supabase.createClient(GURL,GKEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'gauntlet-auth'}});
+  var s=await G.sb.auth.getSession();if(!s.data||!s.data.session){var a=await G.sb.auth.signInAnonymously();if(a.error)throw a.error}
+  await hello();live();setInterval(function(){hello().catch(function(){})},60000);
+  try{var rm=window.renderMenu;if(typeof rm=='function'&&!rm.__g){renderMenu=function(){var r=rm.apply(this,arguments);idLine();return r};renderMenu.__g=1}}catch(e){}
+ }catch(e){try{console.warn('Gauntlet staff system offline',e)}catch(_){}}}
+var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';sc.async=true;sc.onload=start;document.head.appendChild(sc);
+})();
+</script>
+</body></html>
