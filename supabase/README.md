@@ -19,3 +19,7 @@ Load supabase-js, sign in anonymously with the same `storageKey: 'gauntlet-auth'
 In the Supabase SQL editor: `select public.set_owner('PLAYERID');`
 
 `setup.sql` is the full database setup and is safe to run again.
+
+## Later additions (already run in Supabase)
+- `v4-levels-reports.sql`: shared levels, player reports, the owner's ban list, and reasons being optional only for the owner.
+- `v5-servers.sql`: the owner's server switches. Shut down closes every open copy of a game, restart reloads them, lock stops new games starting (the owner can still play), and the emergency nuke shuts down and locks both games at once. They're on the staff page, for the owner only.

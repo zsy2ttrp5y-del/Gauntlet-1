@@ -34,6 +34,11 @@ dialog{background:var(--card);color:var(--fg);border:3px solid var(--acc);border
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}
 dialog input,dialog select{width:100%}
+.srv{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.srv .card{background:var(--card2)}
+.nuke{margin-top:14px;padding:14px;border:3px dashed var(--red);border-radius:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+button.nk{background:var(--red);color:#fff;border-color:var(--red);font-size:17px;padding:10px 18px}
+#cust{display:none;gap:6px;margin-top:6px}#cust input{width:50%}#cust select{width:50%}
 </style>
 </head>
 <body>
@@ -54,6 +59,19 @@ dialog input,dialog select{width:100%}
   <div class="wrap"><table><thead><tr><th>Player ID</th><th>Name</th><th>Role</th><th>Given</th><th></th></tr></thead><tbody id="rbody"></tbody></table></div>
  </section>
 
+ <section class="card" id="bans" hidden>
+  <h2>&#128683; Ban list <span class="hint">(everyone banned in Gauntlet and Airsoft)</span></h2>
+  <div class="row" style="margin-bottom:10px"><button id="bref">Refresh</button></div>
+  <div class="wrap"><table><thead><tr><th>Player ID</th><th>Until</th><th>Why</th><th>Banned by</th><th>Change</th></tr></thead><tbody id="bbody"></tbody></table></div>
+ </section>
+
+ <section class="card" id="servers" hidden>
+  <h2>&#128421; Servers <span class="hint">(only you can see this)</span></h2>
+  <div class="srv" id="sbody"></div>
+  <p class="hint">Shut down closes the game for everyone playing it right now. Restart reloads it for them. Lock stops anyone new from starting the game until you unlock it. You can still play when it's locked.</p>
+  <div class="nuke"><div><b>&#9762; Emergency nuke</b><div class="hint">Shuts down and locks every server in Gauntlet and Airsoft at once.</div></div><button class="nk" id="nuke">Emergency nuke</button></div>
+ </section>
+
  <section class="card" id="players" hidden>
   <h2>&#127918; Players</h2>
   <div class="row" style="margin-bottom:12px"><input class="code" id="ps" placeholder="Search ID" maxlength="6"><button id="pref">Refresh</button><span class="hint">Shows the 200 players seen most recently.</span></div>
@@ -65,9 +83,16 @@ dialog input,dialog select{width:100%}
 <dialog id="dlg"><form method="dialog">
  <h2 id="dt">Ban</h2>
  <label for="dd">How long</label>
- <select id="dd"><option value="0.0417">1 hour</option><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Forever</option></select>
- <label for="dr">Reason (the player sees this)</label><input id="dr" maxlength="200" placeholder="Optional">
+ <select id="dd"><option value="0.0417">1 hour</option><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Forever</option><option value="c">Custom...</option></select>
+ <div id="cust" class="row"><input id="cn" type="number" min="1" step="1" value="2"><select id="cu"><option value="0.000694">minutes</option><option value="0.0417" selected>hours</option><option value="1">days</option><option value="7">weeks</option></select></div>
+ <label for="dr" id="drl">Why (the player sees this)</label><input id="dr" maxlength="200" placeholder="Required">
  <div class="row" style="margin-top:14px;justify-content:flex-end"><button value="cancel">Cancel</button><button class="p" value="ok" id="dok">Ban</button></div>
+</form></dialog>
+
+<dialog id="ndlg" style="border-color:var(--red)"><form method="dialog">
+ <h2>&#9762; Are you sure?</h2>
+ <p>This shuts down every Gauntlet and Airsoft server and locks them, so nobody can play until you unlock them.</p>
+ <div class="row" style="margin-top:14px;justify-content:flex-end"><button value="cancel" autofocus>Cancel</button><button class="nk" value="ok">Yes, nuke everything</button></div>
 </form></dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -107,13 +132,34 @@ async function loadRoles(){
  $('rbody').innerHTML=r.data.map(x=>x.role==='owner'?`<tr><td class="code">${esc(x.code)}</td><td>${esc(x.note||'You')}</td><td>${pill('owner')}</td><td class="hint"></td><td></td></tr>`:
   `<tr><td class="code">${esc(x.code)}</td><td>${esc(x.note||'')}</td><td><select data-rc="${esc(x.code)}">${['admin','event_staff','level_editor'].map(v=>`<option value="${v}" ${v===x.role?'selected':''}>${NAMES[v]}</option>`).join('')}</select></td><td class="hint">${esc(ago(x.granted_at))}</td><td><button class="d" data-a="rm" data-c="${esc(x.code)}">Remove role</button></td></tr>`).join('');
 }
-function ask(kind,code){return new Promise(res=>{const d=$('dlg');$('dt').textContent=(kind==='ban'?'Ban ':'Mute ')+code;$('dok').textContent=kind==='ban'?'Ban':'Mute';$('dr').value='';d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?{days:parseFloat($('dd').value),reason:$('dr').value.trim()||null}:null);d.showModal()})}
+$('dd').onchange=()=>{$('cust').style.display=$('dd').value==='c'?'flex':'none'};
+function days(){if($('dd').value!=='c')return parseFloat($('dd').value);const n=parseFloat($('cn').value);return n>0?n*parseFloat($('cu').value):NaN}
+function ask(kind,code){return new Promise(res=>{const d=$('dlg'),own=me.role==='owner';$('dt').textContent=(kind==='ban'?'Ban ':'Mute ')+code;$('dok').textContent=kind==='ban'?'Ban':'Mute';$('dr').value='';$('dr').placeholder=own?'Suggested, but you can leave it blank':'Required';d.returnValue='';
+ $('dok').onclick=ev=>{if(!own&&!$('dr').value.trim()){ev.preventDefault();$('dr').focus();say('Please say why.');return}if(isNaN(days())){ev.preventDefault();say('Type how long.')}};
+ d.onclose=()=>res(d.returnValue==='ok'?{days:days(),reason:$('dr').value.trim()||null}:null);d.showModal()})}
+
+async function loadBans(){
+ const r=await sb.rpc('owner_bans');if(r.error){say(errText(r.error));return}
+ $('bbody').innerHTML=r.data.length?r.data.map(x=>`<tr><td class="code">${esc(x.code)}</td><td>${esc(x.until?new Date(x.until).toLocaleString():'Forever')}</td><td>${esc(x.reason||'')||'<span class="hint">No reason</span>'}</td><td class="hint">${esc(x.by_code||'')} ${x.by_role?pill(x.by_role):''}</td><td><div class="acts"><button data-a="bshort" data-c="${esc(x.code)}">1 day shorter</button><button data-a="blong" data-c="${esc(x.code)}">1 day longer</button><button data-a="bset" data-c="${esc(x.code)}">Set end</button><button data-a="unban" data-c="${esc(x.code)}">Remove ban</button></div></td></tr>`).join(''):'<tr><td colspan="5" class="hint">Nobody is banned.</td></tr>';
+ window.__bans=r.data;
+}
+async function setUntil(c,u){const r=await sb.rpc('owner_set_ban_until',{p_code:c,p_until:u});if(r.error)return say(errText(r.error));sendLive('check',c).catch(()=>{});say('Changed the ban for '+c+'.',true);loadBans();loadPlayers()}
+const SN={gauntlet:'Gauntlet',airsoft:'Airsoft'};
+function drawServers(d){$('sbody').innerHTML=['gauntlet','airsoft'].map(g=>{const x=d[g]||{};return `<div class="card"><h2>${SN[g]} ${x.locked?'<span class="pill st-ban">Locked</span>':'<span class="pill">Open</span>'}</h2><div class="hint" style="margin-bottom:8px">${x.shutdown_at?'Last shut down '+esc(ago(x.shutdown_at)):'Never shut down'}</div><div class="acts"><button class="d" data-a="srv" data-g="${g}" data-v="shutdown">Shut down</button><button data-a="srv" data-g="${g}" data-v="restart">Restart</button>${x.locked?`<button class="p" data-a="srv" data-g="${g}" data-v="unlock">Unlock</button>`:`<button data-a="srv" data-g="${g}" data-v="lock">Lock</button>`}</div></div>`}).join('')}
+async function loadServers(){const r=await sb.rpc('owner_server_state');if(r.error)return say(errText(r.error));drawServers(r.data)}
+async function server(g,v){const r=await sb.rpc('owner_server',{p_game:g,p_action:v});if(r.error)return say(errText(r.error));drawServers(r.data);sendLive('server',null).catch(()=>{});
+ say({shutdown:SN[g]+' is shut down.',restart:SN[g]+' is restarting.',lock:SN[g]+' is locked.',unlock:SN[g]+' is unlocked.',nuke:'Nuked: every server is shut down and locked.'}[v],true)}
+$('nuke').onclick=()=>{const d=$('ndlg');d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok')server('all','nuke')};d.showModal()};
+$('bref').onclick=loadBans;
 
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a,c=b.dataset.c;let r;
+ if(a==='srv')return server(b.dataset.g,b.dataset.v);
+ if(a==='bshort'||a==='blong'){const x=(window.__bans||[]).find(y=>y.code===c);if(!x)return;if(!x.until)return say('That ban is forever. Use Set end to give it an end.');return setUntil(c,new Date(Date.parse(x.until)+(a==='blong'?1:-1)*864e5).toISOString())}
+ if(a==='bset'){const v=prompt('When should the ban for '+c+' end? Type a number of days from now, or 0 for forever.','7');if(v===null)return;const n=parseFloat(v);if(isNaN(n)||n<0)return say('Type a number of days.');return setUntil(c,n===0?null:new Date(Date.now()+n*864e5).toISOString())}
  if(a==='kick'){r=await sendLive('kick',c);say(r==='ok'?'Kicked '+c+'. If they had the game open, it closed for them.':'Could not send the kick ('+r+').',r==='ok');return}
- if(a==='ban'||a==='mute'){const v=await ask(a,c);if(!v)return;r=await sb.rpc(a==='ban'?'staff_ban':'staff_mute',{p_code:c,p_days:v.days||null,p_reason:v.reason});if(r.error)return say(errText(r.error));sendLive('check',c).catch(()=>{});say((a==='ban'?'Banned ':'Muted ')+c+'.',true);return loadPlayers()}
- if(a==='unban'||a==='unmute'){r=await sb.rpc(a==='unban'?'staff_unban':'staff_unmute',{p_code:c});if(r.error)return say(errText(r.error));sendLive('check',c).catch(()=>{});say((a==='unban'?'Unbanned ':'Unmuted ')+c+'.',true);return loadPlayers()}
+ if(a==='ban'||a==='mute'){const v=await ask(a,c);if(!v)return;r=await sb.rpc(a==='ban'?'staff_ban':'staff_mute',{p_code:c,p_days:v.days||null,p_reason:v.reason});if(r.error)return say(errText(r.error));sendLive('check',c).catch(()=>{});say((a==='ban'?'Banned ':'Muted ')+c+'.',true);if(me.role==='owner')loadBans();return loadPlayers()}
+ if(a==='unban'||a==='unmute'){r=await sb.rpc(a==='unban'?'staff_unban':'staff_unmute',{p_code:c});if(r.error)return say(errText(r.error));sendLive('check',c).catch(()=>{});say((a==='unban'?'Unbanned ':'Unmuted ')+c+'.',true);if(me.role==='owner')loadBans();return loadPlayers()}
  if(a==='rm'){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to remove';return}r=await sb.rpc('owner_set_role',{p_code:c,p_role:'none'});if(r.error)return say(errText(r.error));sendLive('check',c).catch(()=>{});say('Removed the role from '+c+'.',true);loadRoles();loadPlayers()}
 });
 document.addEventListener('change',async e=>{const s=e.target.closest('select[data-rc]');if(!s)return;const r=await sb.rpc('owner_set_role',{p_code:s.dataset.rc,p_role:s.value});if(r.error)return say(errText(r.error));sendLive('check',s.dataset.rc).catch(()=>{});say(s.dataset.rc+' is now '+NAMES[s.value]+'.',true);loadPlayers()});
@@ -129,7 +175,7 @@ $('pref').onclick=loadPlayers;let st;$('ps').oninput=()=>{clearTimeout(st);st=se
   const p=me.perms||{};
   if(!(p.kick||p.ban||p.mute||p.roles)){$('noaccess').hidden=false;return}
   $('players').hidden=false;loadPlayers();
-  if(p.roles){$('roles').hidden=false;loadRoles()}
+  if(p.roles){$('roles').hidden=false;loadRoles();$('bans').hidden=false;loadBans();$('servers').hidden=false;loadServers()}
   live().catch(()=>{});
  }catch(e){$('me').textContent='Could not connect';say('Could not connect to the Gauntlet database: '+errText(e))}
 })();

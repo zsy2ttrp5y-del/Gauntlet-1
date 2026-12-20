@@ -3843,9 +3843,15 @@ function openStaff(){var me=G.me;if(!me||!me.role)return;var p=me.perms||{};
   else if(a=='load'){try{openFiles(2)}catch(e){}}
   else if(a=='adm'){try{adm=1;paused=true;renderAdm()}catch(e){}}}}
 function idLine(){try{var m=document.getElementById('menu');if(!m||!G.me)return;var x=document.getElementById('gpid');if(!x){x=el('<div id="gpid" style="font-size:12px;opacity:.75;margin:2px 0 10px"></div>');m.appendChild(x)}x.innerHTML='Your player ID: <b>'+esc(G.me.code)+'</b>'+(G.me.role?' &middot; '+esc(NAMES[G.me.role]||G.me.role):'')}catch(e){}}
-function apply(me){G.me=me;try{if(!(me.perms&&me.perms.admin_panel))adm=0}catch(e){}if(me.ban)showBan(me.ban);else clearBan();applyMute(me.mute);staffBtn();idLine()}
+var JOIN=0;
+function serverCheck(me){var v=me.server||{},now=Date.parse(me.now)||Date.now(),first=!JOIN;if(first)JOIN=now;if(me.role==='owner')return false;
+ if(v.restart_at&&Date.parse(v.restart_at)>JOIN){location.reload();return true}
+ if(v.shutdown_at&&Date.parse(v.shutdown_at)>JOIN){stopPlay();cover('gsrv','<div style="font-size:44px">&#128268;</div><h2 style="margin:6px 0">The server was shut down</h2><p>The Gauntlet owner shut down the servers. Try again later.</p><button onclick="location.reload()" style="font:bold 16px system-ui;padding:8px 18px;border-radius:12px;border:0;background:#ffd54a;cursor:pointer">Try again</button>');return true}
+ if(first&&v.locked){stopPlay();cover('gsrv','<div style="font-size:44px">&#128274;</div><h2 style="margin:6px 0">Servers are locked</h2><p>The Gauntlet owner has locked the servers, so no new games can start right now. Try again later.</p><button onclick="location.reload()" style="font:bold 16px system-ui;padding:8px 18px;border-radius:12px;border:0;background:#ffd54a;cursor:pointer">Try again</button>');return true}
+ return false}
+function apply(me){G.me=me;try{if(!(me.perms&&me.perms.admin_panel))adm=0}catch(e){}if(serverCheck(me))return;if(me.ban)showBan(me.ban);else clearBan();applyMute(me.mute);staffBtn();idLine()}
 async function hello(){var r=await G.sb.rpc('game_hello',{p_game:'gauntlet'});if(r.error)throw r.error;apply(r.data);return r.data}
-async function live(){try{await G.sb.realtime.setAuth();G.ch=G.sb.channel('games-live',{config:{private:true}});G.ch.on('broadcast',{event:'mod'},function(m){var p=m&&m.payload||{};if(!G.me||p.code!==G.me.code)return;if(p.type==='kick')kicked();else if(p.type==='check')hello().catch(function(){})}).subscribe()}catch(e){}}
+async function live(){try{await G.sb.realtime.setAuth();G.ch=G.sb.channel('games-live',{config:{private:true}});G.ch.on('broadcast',{event:'mod'},function(m){var p=m&&m.payload||{};if(p.type==='server'){hello().catch(function(){});return}if(!G.me||p.code!==G.me.code)return;if(p.type==='kick')kicked();else if(p.type==='check')hello().catch(function(){})}).subscribe()}catch(e){}}
 async function start(){
  try{G.sb=supabase.createClient(GURL,GKEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'gauntlet-auth'}});
   var s=await G.sb.auth.getSession();if(!s.data||!s.data.session){var a=await G.sb.auth.signInAnonymously();if(a.error)throw a.error}
