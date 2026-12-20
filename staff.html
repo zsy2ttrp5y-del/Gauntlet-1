@@ -69,6 +69,7 @@ button.nk{background:var(--red);color:#fff;border-color:var(--red);font-size:17p
   <h2>&#128421; Servers <span class="hint">(only you can see this)</span></h2>
   <div class="srv" id="sbody"></div>
   <p class="hint">Shut down closes the game for everyone playing it right now. Restart reloads it for them. Lock stops anyone new from starting the game until you unlock it. You can still play when it's locked.</p>
+  <div class="row" style="margin-top:12px"><b>Most servers at once:</b><input id="maxs" type="number" min="0" max="100" style="width:80px"><button id="maxsave">Save</button><span class="hint">Used when game servers start running on DigitalOcean.</span></div>
   <div class="nuke"><div><b>&#9762; Emergency nuke</b><div class="hint">Shuts down and locks every server in Gauntlet and Airsoft at once.</div></div><button class="nk" id="nuke">Emergency nuke</button></div>
  </section>
 
@@ -146,7 +147,8 @@ async function loadBans(){
 async function setUntil(c,u){const r=await sb.rpc('owner_set_ban_until',{p_code:c,p_until:u});if(r.error)return say(errText(r.error));sendLive('check',c).catch(()=>{});say('Changed the ban for '+c+'.',true);loadBans();loadPlayers()}
 const SN={gauntlet:'Gauntlet',airsoft:'Airsoft'};
 function drawServers(d){$('sbody').innerHTML=['gauntlet','airsoft'].map(g=>{const x=d[g]||{};return `<div class="card"><h2>${SN[g]} ${x.locked?'<span class="pill st-ban">Locked</span>':'<span class="pill">Open</span>'}</h2><div class="hint" style="margin-bottom:8px">${x.shutdown_at?'Last shut down '+esc(ago(x.shutdown_at)):'Never shut down'}</div><div class="acts"><button class="d" data-a="srv" data-g="${g}" data-v="shutdown">Shut down</button><button data-a="srv" data-g="${g}" data-v="restart">Restart</button>${x.locked?`<button class="p" data-a="srv" data-g="${g}" data-v="unlock">Unlock</button>`:`<button data-a="srv" data-g="${g}" data-v="lock">Lock</button>`}</div></div>`}).join('')}
-async function loadServers(){const r=await sb.rpc('owner_server_state');if(r.error)return say(errText(r.error));drawServers(r.data)}
+async function loadServers(){const r=await sb.rpc('owner_server_state');if(r.error)return say(errText(r.error));drawServers(r.data);if(r.data.max_servers!=null)$('maxs').value=r.data.max_servers}
+$('maxsave').onclick=async()=>{const n=parseInt($('maxs').value,10);if(!(n>=0&&n<=100))return say('Pick a number from 0 to 100.');const r=await sb.rpc('owner_set_max_servers',{p_max:n});if(r.error)return say(errText(r.error));say('Up to '+n+' servers can run at once.',true)};
 async function server(g,v){const r=await sb.rpc('owner_server',{p_game:g,p_action:v});if(r.error)return say(errText(r.error));drawServers(r.data);sendLive('server',null).catch(()=>{});
  say({shutdown:SN[g]+' is shut down.',restart:SN[g]+' is restarting.',lock:SN[g]+' is locked.',unlock:SN[g]+' is unlocked.',nuke:'Nuked: every server is shut down and locked.'}[v],true)}
 $('nuke').onclick=()=>{const d=$('ndlg');d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok')server('all','nuke')};d.showModal()};
