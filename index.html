@@ -5515,7 +5515,15 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
   async function check() {
     if (!done) return;
     var s = (await sb.auth.getSession()).data.session;
-    if (isGuest(s)) return signInScreen('in');
+    if (isGuest(s)) {
+      signInScreen('in');
+      var q = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + (location.search || '').replace(/^\?/, ''));
+      if (q.get('error_description') || q.get('error')) {
+        setMsg('#gsi-m', 'Sign-in didn\u2019t finish: ' + (q.get('error_description') || q.get('error')).replace(/\+/g, ' ') + '. Try again, or use email.');
+        try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      }
+      return;
+    }
     var hello = await sb.rpc('game_hello', { p_game: game });          // makes the player ID if new
     var a = await sb.rpc('game_access');
     if (hello.error || a.error) { show('<h2>Can\u2019t connect</h2><p>The game server didn\u2019t answer. Try again in a minute.</p><button class="go" data-retry>Try again</button>'); $('[data-retry]').onclick = check; return; }
