@@ -5599,11 +5599,13 @@ function openStaff(){var me=G.me;if(!me||!me.role)return;var p=me.perms||{};
  if(p.levels_make)h+='<button data-s="make">Level maker (all levels)</button>';
  else if(p.levels_load)h+='<button data-s="load">Load levels</button>';
  if(p.admin_panel)h+='<button data-s="adm">Admin panel</button>';
+ if(me.role==='owner')h+='<button data-s="dash">Player dashboard</button>';
  h+='<button data-s="x">Close</button></div>';
  var o=cover('gstf',h);o.firstElementChild.style.borderColor='#ffd54a';
  [].forEach.call(o.querySelectorAll('button'),function(b){b.style.cssText='font:bold 15px system-ui;padding:8px 14px;border-radius:12px;border:0;background:#ffd54a;color:#222;cursor:pointer'});
  o.onclick=function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;var a=b.dataset.s;o.remove();
   if(a=='page')window.open('staff.html','_blank','noopener');
+  else if(a=='dash')window.open('owner.html','_blank','noopener');
   else if(a=='make'){try{openFiles(3)}catch(e){}}
   else if(a=='load'){try{openFiles(2)}catch(e){}}
   else if(a=='adm'){try{adm=1;paused=true;renderAdm()}catch(e){}}}}

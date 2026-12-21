@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gauntlet player dashboard</title>
+<style>
+:root{--bg:#1fb5c9;--fg:#062f38;--card:#e6fbff;--bd:#0c7f92;--ac:#04515e;--hi:#c9f8ff;--red:#b3261e;--redbg:#ffe0e0;--amb:#7a5a00;--ambbg:#fff3c4;--grn:#11663a;--grnbg:#dcffe6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--ac);font-weight:700}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);border-bottom:2px solid var(--bd)}
+h1{margin:0;color:var(--ac);font-size:clamp(22px,5vw,32px)}
+h2{margin:0 0 10px;color:var(--ac);font-size:20px}
+main{max-width:1320px;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--card);border:2px solid var(--bd);border-radius:12px;padding:14px;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+button,select,input{font:inherit;border:2px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;padding:6px 12px}
+button{font-weight:700;cursor:pointer;min-height:40px}button:disabled{opacity:.4;cursor:default}
+button.p{background:var(--ac);border-color:var(--ac);color:var(--card)}
+button.d{border-color:var(--red);color:var(--red)}
+button[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--card)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--card);border:2px solid var(--bd);border-radius:12px;padding:10px 14px}
+.tile b{display:block;font-size:28px;color:var(--ac)}.tile span{font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tabs{display:flex;gap:8px}
+.split{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.list{flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:10px}
+aside{flex:1 1 330px;max-width:460px;min-width:0}
+.wrap{overflow-x:auto;background:var(--card);border:2px solid var(--bd);border-radius:12px}
+table{width:100%;border-collapse:collapse;min-width:760px;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #0c7f9233;vertical-align:middle}
+th{font-size:13px;color:var(--ac)}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:none}
+tr.sel td,tr.sel th{background:var(--hi)}
+.pbtn{background:none;border:none;padding:0;text-align:left;min-height:40px;color:inherit;font-weight:700}
+.mut{color:#3b6a74;font-size:14px}.mono{font-family:ui-monospace,Consolas,monospace;font-weight:700}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:700;border:2px solid var(--bd);background:var(--hi)}
+.r-owner,.r-developer{background:#ffe0e0;border-color:#c23b3b;color:#7a1414}.r-moderator{background:var(--grnbg);border-color:#1f8a3a;color:var(--grn)}
+.r-level_editor{background:#e3ecff;border-color:#3c63c8;color:#1d3a85}.r-event_staff{background:#fff0d9;border-color:#d96a00;color:#8a3a00}
+.ban{background:var(--redbg);border-color:var(--red);color:var(--red)}.mute{background:var(--ambbg);border-color:#c99a00;color:var(--amb)}.on{background:var(--grnbg);border-color:#1f8a3a;color:var(--grn)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0 0 12px}dt{font-size:13px;color:#3b6a74}dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hist{display:flex;flex-direction:column;gap:4px;margin:6px 0 12px}.hist div{font-size:14px;padding-left:10px;border-left:3px solid var(--bd)}
+#msg{min-height:24px;font-weight:700}#msg.ok{color:var(--grn)}#msg.bad{color:var(--red)}
+.gate{max-width:520px;margin:80px auto;text-align:center}
+dialog{background:var(--card);color:var(--fg);border:2px solid var(--bd);border-radius:12px;max-width:380px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.45)}dialog label{display:block;margin:10px 0 4px;font-size:14px;font-weight:700}dialog input,dialog select{width:100%}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<header><h1>Player dashboard</h1><div id="me" class="mut">Signing in...</div></header>
+
+<section id="gate" class="panel gate" hidden><h2 id="gt">This page is for the owner</h2><p id="gp"></p><p><a href="./">Back to Gauntlet</a></p></section>
+
+<main id="app" hidden>
+ <div class="tiles" id="tiles"></div>
+ <div class="row" style="justify-content:space-between">
+  <div class="tabs" role="group" aria-label="Section"><button id="tP" aria-pressed="true">Players</button><button id="tR" aria-pressed="false">Reports <span id="rc"></span></button></div>
+  <div id="msg" role="status"></div>
+ </div>
+
+ <div id="vP" class="split">
+  <section class="list" aria-label="Players">
+   <div class="row">
+    <label for="q" class="sr">Search players</label>
+    <input id="q" type="search" placeholder="Search ID, @, username or Google name" style="flex:1 1 260px">
+    <label for="sort">Sort</label>
+    <select id="sort"><option value="last_seen">Last seen</option><option value="joined">Newest</option><option value="coins">Most coins</option><option value="reports">Most reports</option></select>
+   </div>
+   <div class="row" id="filters" role="group" aria-label="Filter"></div>
+   <div class="wrap"><table><thead><tr><th scope="col">Player</th><th scope="col">ID</th><th scope="col">Sign-in</th><th scope="col">Role</th><th scope="col">Coins G / A</th><th scope="col">Status</th><th scope="col">Last seen</th></tr></thead><tbody id="pbody"></tbody></table></div>
+   <div class="row"><span id="count" class="mut"></span><button id="more" hidden>Show more</button></div>
+  </section>
+  <aside class="panel" id="side" aria-label="Player details"><p class="mut">Pick a player to see their details.</p></aside>
+ </div>
+
+ <section id="vR" hidden aria-label="Reports">
+  <div class="row" id="rfilters" role="group" aria-label="Report status" style="margin-bottom:10px"></div>
+  <div class="wrap"><table><thead><tr><th scope="col">Reported player</th><th scope="col">Reason</th><th scope="col">Game</th><th scope="col">Reported by</th><th scope="col">When</th><th scope="col">Action</th></tr></thead><tbody id="rbody"></tbody></table></div>
+  <audio id="aud" controls hidden style="margin-top:10px;width:100%"></audio>
+ </section>
+</main>
+
+<dialog id="dlg"><form method="dialog">
+ <h2 id="dt">Ban</h2>
+ <label for="dd">How long</label>
+ <select id="dd"><option value="0.0417">1 hour</option><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Forever</option></select>
+ <label for="dr">Why (the player sees this)</label><input id="dr" maxlength="200" placeholder="Optional for you">
+ <div class="row" style="margin-top:14px;justify-content:flex-end"><button value="cancel">Cancel</button><button class="p" value="ok" id="dok">Ban</button></div>
+</form></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+(function(){
+const sb=supabase.createClient('https://kmidijqohuhguykidors.supabase.co','sb_publishable_SZ03gV7EjuekS5QpSR6fkw_T4aytzEY',{auth:{persistSession:true,autoRefreshToken:true,storageKey:'gauntlet-auth'}});
+const $=id=>document.getElementById(id);
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ago=t=>{if(!t)return '';const s=(Date.now()-Date.parse(t))/1000;if(s<120)return 'Now';if(s<5400)return Math.round(s/60)+' min ago';if(s<129600)return Math.round(s/3600)+' h ago';return Math.round(s/86400)+' days ago'};
+const day=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+const n=x=>Number(x||0).toLocaleString();
+const ROLE={owner:'Owner',moderator:'Moderator',developer:'Developer',level_editor:'Level editor',event_staff:'Event staff'};
+const METHOD={google:'Google',email:'Email',guest:'Guest',microsoft:'Microsoft'};
+const REASON={cheating:'Cheating',bad_voice_chat:'Bad voice chat',harassment:'Harassment',hate:'Hate',bad_name:'Bad name',spamming:'Spamming',other:'Other'};
+const ACT={coins_give:'Given coins',coins_take:'Coins taken',item_give:'Given a cosmetic',item_take:'Cosmetic taken',ban:'Banned',unban:'Unbanned',mute:'Muted',unmute:'Unmuted',report_done:'Report handled',role_give:'Given role',role_remove:'Role removed',clip_listen:'Clip played'};
+const pill=r=>r?`<span class="pill r-${esc(r)}">${esc(ROLE[r]||r)}</span>`:'<span class="mut">Player</span>';
+let myCode='',filter='all',rstatus='open',offset=0,rows=[],picked=null,ch=null,timer;
+function say(t,ok){$('msg').textContent=t;$('msg').className=ok?'ok':'bad';clearTimeout(timer);timer=setTimeout(()=>{$('msg').textContent=''},7000)}
+const err=e=>(e&&(e.message||e.details))||'Something went wrong';
+async function live(){if(ch)return;await sb.realtime.setAuth();ch=sb.channel('games-live',{config:{private:true}});await new Promise(r=>{ch.subscribe(s=>{if(s==='SUBSCRIBED'||s==='CHANNEL_ERROR'||s==='TIMED_OUT')r()})})}
+async function nudge(code){try{await live();await ch.send({type:'broadcast',event:'mod',payload:{type:'check',code}})}catch(e){}}
+
+async function summary(){
+ const r=await sb.rpc('owner_dash_summary');if(r.error)return say(err(r.error));const s=r.data,m=s.by_method||{};
+ $('tiles').innerHTML=[['Players',n(s.players),'all accounts'],['Online now',n(s.online_now),n(s.online_gauntlet)+' Gauntlet · '+n(s.online_airsoft)+' Airsoft'],['Seen today',n(s.seen_today),'last 24 hours'],['New this week',n(s.new_this_week),'joined in 7 days'],['Banned · muted',n(s.banned)+' · '+n(s.muted),'right now'],['Open reports',n(s.open_reports),Object.keys(m).map(k=>(METHOD[k]||k)+' '+m[k]).join(' · ')]]
+  .map(t=>`<div class="tile"><span>${t[0]}</span><b>${t[1]}</b><span class="mut">${esc(t[2])}</span></div>`).join('');
+ $('rc').textContent=s.open_reports?'('+s.open_reports+')':'';
+}
+function drawFilters(){
+ $('filters').innerHTML=[['all','All'],['online','Online'],['staff','Staff'],['new','New'],['reported','Reported'],['banned','Banned'],['muted','Muted'],['guests','Guests']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${k===filter}">${l}</button>`).join('');
+ $('rfilters').innerHTML=[['open','Open'],['done','Handled'],['all','All']].map(([k,l])=>`<button data-rf="${k}" aria-pressed="${k===rstatus}">${l}</button>`).join('');
+}
+function status(x){const s=[];if(x.online)s.push('<span class="pill on">Online</span>');if(x.banned)s.push('<span class="pill ban">Banned</span>');if(x.muted)s.push('<span class="pill mute">Muted</span>');if(x.open_reports>0)s.push(`<span class="pill">${x.open_reports} report${x.open_reports>1?'s':''}</span>`);return s.join(' ')||'<span class="mut">OK</span>'}
+async function players(append){
+ if(!append){offset=0;rows=[]}
+ const r=await sb.rpc('owner_dash_players',{p_search:$('q').value.trim()||null,p_filter:filter,p_sort:$('sort').value,p_limit:50,p_offset:offset});
+ if(r.error)return say(err(r.error));
+ rows=rows.concat(r.data);offset+=r.data.length;const total=r.data.length?r.data[0].total_count:rows.length;
+ $('pbody').innerHTML=rows.length?rows.map(x=>`<tr class="${x.code===picked?'sel':''}"><th scope="row"><button class="pbtn" data-p="${esc(x.code)}" aria-label="Open ${esc(x.username||x.code)}">${esc(x.username||'(no name yet)')} <span style="color:var(--ac)">${x.handle?'@'+esc(x.handle):''}</span><br><span class="mut">${esc(x.google_name||'')}</span></button></th><td class="mono">${esc(x.code)}</td><td>${esc(METHOD[x.sign_in]||x.sign_in)}</td><td>${pill(x.role)}</td><td>${n(x.coins_gauntlet)} · ${n(x.coins_airsoft)}</td><td>${status(x)}</td><td class="mut">${esc(ago(x.last_seen))}</td></tr>`).join(''):'<tr><td colspan="7" class="mut">No players match that.</td></tr>';
+ $('count').textContent=rows.length+' of '+total+' shown';$('more').hidden=rows.length>=total;
+}
+async function side(code){
+ picked=code;[...document.querySelectorAll('#pbody tr')].forEach(t=>t.classList.toggle('sel',!!t.querySelector(`[data-p="${CSS.escape(code)}"]`)));
+ const x=rows.find(y=>y.code===code);const r=await sb.rpc('owner_dash_player',{p_code:code});if(r.error)return say(err(r.error));const d=r.data;if(!x)return;
+ const self=code===myCode,isOwner=x.role==='owner';
+ $('side').innerHTML=`<h2>${esc(x.username||'(no name yet)')}</h2><div style="color:var(--ac);font-weight:700;margin:-6px 0 10px">${x.handle?'@'+esc(x.handle):''}</div>
+ <dl><div><dt>Player ID</dt><dd class="mono">${esc(x.code)}</dd></div><div><dt>Google name</dt><dd>${esc(x.google_name||'None')}</dd></div>
+ <div><dt>Signs in with</dt><dd>${esc(METHOD[x.sign_in]||x.sign_in)}</dd></div><div><dt>Role</dt><dd>${esc(ROLE[x.role]||'Player')}</dd></div>
+ <div><dt>Joined</dt><dd>${esc(day(x.joined))}</dd></div><div><dt>Last seen</dt><dd>${esc(ago(x.last_seen))}</dd></div>
+ <div><dt>Plays</dt><dd>${esc(x.games||'Not yet')}</dd></div><div><dt>Launch reward</dt><dd>${x.launch_reward?'Claimed':'No'}</dd></div>
+ <div><dt>Gauntlet coins</dt><dd>${n(x.coins_gauntlet)}</dd></div><div><dt>Airsoft coins</dt><dd>${n(x.coins_airsoft)}</dd></div></dl>
+ <div><b>Status:</b> ${x.banned?'Banned '+(x.banned_until?'until '+esc(new Date(x.banned_until).toLocaleString()):'forever')+(x.ban_reason?' for '+esc(x.ban_reason):''):x.muted?'Muted '+(x.muted_until?'until '+esc(new Date(x.muted_until).toLocaleString()):'forever')+(x.mute_reason?' for '+esc(x.mute_reason):''):'Not banned or muted'}</div>
+ <div style="margin-top:8px"><b>Cosmetics:</b> ${d.cosmetics.length?d.cosmetics.map(c=>esc(c.item.replace(/_/g,' '))+' <span class="mut">('+esc(c.game)+')</span>').join(', '):'None'}</div>
+ <div style="margin-top:8px"><b>Staff history</b></div><div class="hist">${d.history.length?d.history.map(h=>`<div>${esc(day(h.at))} · ${esc(ACT[h.action]||h.action)}${h.item&&h.action.startsWith('role')?' '+esc(ROLE[h.item]||h.item):h.item?': '+esc(h.item):''}${h.amount&&h.action.startsWith('coins')?' '+n(Math.abs(h.amount))+' ('+esc(h.game)+')':''}${h.by?' by '+esc(h.by):''}</div>`).join(''):'<div>Nothing yet</div>'}</div>
+ ${self||isOwner?'<p class="mut">This is you. Your owner role can\'t be removed here.</p>':''}
+ <div class="acts">
+  <select id="rolePick" aria-label="Role to give" ${isOwner?'disabled':''}>${['moderator','developer','level_editor','event_staff'].map(v=>`<option value="${v}" ${v===x.role?'selected':''}>${ROLE[v]}</option>`).join('')}</select>
+  <button data-a="give" ${isOwner?'disabled':''}>Give role</button>
+  <button data-a="remove" class="d" ${(!x.role||isOwner)?'disabled':''}>Remove role</button>
+  <button data-a="${x.muted?'unmute':'mute'}" ${self?'disabled':''}>${x.muted?'Unmute':'Mute'}</button>
+  <button data-a="${x.banned?'unban':'ban'}" class="d" ${self?'disabled':''} style="grid-column:span 2">${x.banned?'Unban':'Ban'}</button>
+  <select id="cg" aria-label="Game for coins"><option value="gauntlet">Gauntlet coins</option><option value="airsoft">Airsoft coins</option></select>
+  <input id="ca" type="number" min="1" step="1" placeholder="Amount" aria-label="Coin amount">
+  <button data-a="cgive" class="p">Give coins</button><button data-a="ctake">Take coins</button>
+ </div>
+ <p class="mut" style="margin-bottom:0">${x.role&&!isOwner?'Removing a role sends them back to the waiting screen until launch.':''}</p>`;
+}
+function ask(kind,code){return new Promise(res=>{const d=$('dlg');$('dt').textContent=(kind==='ban'?'Ban ':'Mute ')+code;$('dok').textContent=kind==='ban'?'Ban':'Mute';$('dr').value='';d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?{days:parseFloat($('dd').value),reason:$('dr').value.trim()||null}:null);d.showModal()})}
+async function refreshAfter(code,text){say(text,true);nudge(code);await players();summary();side(code)}
+async function act(a,btn){
+ const code=picked;if(!code)return;let r;
+ if(a==='give'){const role=$('rolePick').value;r=await sb.rpc('owner_set_role',{p_code:code,p_role:role});if(r.error)return say(err(r.error));return refreshAfter(code,code+' is now '+ROLE[role]+'.')}
+ if(a==='remove'){if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent='Tap again to remove';return}r=await sb.rpc('owner_remove_role',{p_code:code});if(r.error)return say(err(r.error));return refreshAfter(code,r.data+'.')}
+ if(a==='ban'||a==='mute'){const v=await ask(a,code);if(!v)return;r=await sb.rpc(a==='ban'?'staff_ban':'staff_mute',{p_code:code,p_days:v.days||null,p_reason:v.reason});if(r.error)return say(err(r.error));return refreshAfter(code,(a==='ban'?'Banned ':'Muted ')+code+'.')}
+ if(a==='unban'||a==='unmute'){r=await sb.rpc(a==='unban'?'staff_unban':'staff_unmute',{p_code:code});if(r.error)return say(err(r.error));return refreshAfter(code,(a==='unban'?'Unbanned ':'Unmuted ')+code+'.')}
+ if(a==='cgive'||a==='ctake'){const amt=parseInt($('ca').value,10);if(!(amt>0))return say('Type how many coins.');r=await sb.rpc('staff_coins',{p_code:code,p_game:$('cg').value,p_amount:a==='cgive'?amt:-amt});if(r.error)return say(err(r.error));return refreshAfter(code,code+' now has '+n(r.data)+' '+($('cg').value==='gauntlet'?'Gauntlet':'Airsoft')+' coins.')}
+}
+async function reports(){
+ const r=await sb.rpc('owner_dash_reports',{p_status:rstatus,p_limit:100});if(r.error)return say(err(r.error));
+ $('rbody').innerHTML=r.data.length?r.data.map(x=>`<tr><th scope="row">${esc(x.target_username||'')} <span style="color:var(--ac)">${x.target_handle?'@'+esc(x.target_handle):''}</span><br><span class="mono">${esc(x.target_code||'')}</span> ${x.target_banned?'<span class="pill ban">Banned</span>':''}${x.target_muted?' <span class="pill mute">Muted</span>':''}${x.target_open_reports>1?' <span class="mut">'+x.target_open_reports+' open</span>':''}</th>
+ <td>${esc(REASON[x.category]||x.category||'')}<br><span class="mut">${esc((x.note||'').replace(/^[a-z_]+(: )?/,''))}</span></td><td>${esc(x.game==='airsoft'?'Airsoft':'Gauntlet')}</td><td>${x.reporter_handle?'@'+esc(x.reporter_handle):esc(x.reporter_code||'')}</td><td class="mut">${esc(ago(x.created_at))}</td>
+ <td><div class="row">${x.has_clip&&!x.done_at?`<button data-clip="${x.id}">Play clip</button>`:''}${x.done_at?`<span class="mut">Handled${x.done_by_code?' by '+esc(x.done_by_code):''}</span>`:`<button class="p" data-done="${x.id}">Mark handled</button>`}<button data-open="${esc(x.target_code||'')}">Open player</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="mut">No reports here.</td></tr>';
+}
+async function playClip(id){const r=await sb.rpc('staff_reports');if(r.error)return say(err(r.error));const x=r.data.find(y=>String(y.id)===String(id));if(!x||!x.clip_path)return say('That clip is gone.');
+ const u=await sb.storage.from('report-clips').createSignedUrl(x.clip_path,120);if(u.error)return say(err(u.error));const a=$('aud');a.hidden=false;a.src=u.data.signedUrl;a.play().catch(()=>{});sb.rpc('staff_clip_reviewed',{p_report_id:Number(id)})}
+function tab(t){$('tP').setAttribute('aria-pressed',t==='P');$('tR').setAttribute('aria-pressed',t==='R');$('vP').hidden=t!=='P';$('vR').hidden=t!=='R';if(t==='R')reports()}
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='tP')return tab('P');if(b.id==='tR')return tab('R');if(b.id==='more')return players(true);
+ if(b.dataset.f){filter=b.dataset.f;drawFilters();return players()}
+ if(b.dataset.rf){rstatus=b.dataset.rf;drawFilters();return reports()}
+ if(b.dataset.p)return side(b.dataset.p);
+ if(b.dataset.a)return act(b.dataset.a,b);
+ if(b.dataset.clip)return playClip(b.dataset.clip);
+ if(b.dataset.done){const r=await sb.rpc('staff_report_done',{p_id:Number(b.dataset.done)});if(r.error)return say(err(r.error));say('Report marked handled.',true);summary();return reports()}
+ if(b.dataset.open){tab('P');$('q').value=b.dataset.open;await players();return side(b.dataset.open)}
+});
+let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>players(),300)};$('sort').onchange=()=>players();
+
+function gate(title,text){$('gt').textContent=title;$('gp').textContent=text;$('gate').hidden=false}
+(async()=>{
+ try{
+  const s=await sb.auth.getSession();
+  if(!s.data.session){$('me').textContent='Not signed in';return gate('Sign in first','Open Gauntlet and sign in with your owner account, then come back to this page.')}
+  const o=await sb.rpc('is_owner');if(o.error)throw o.error;
+  const p=await sb.from('players').select('code').maybeSingle();myCode=p.data&&p.data.code||'';
+  $('me').innerHTML='Your ID <b class="mono">'+esc(myCode)+'</b>'+(o.data?' · <span class="pill r-owner">Owner</span>':'');
+  if(!o.data)return gate('This page is for the owner','Your account doesn\'t have the owner role, so the player list won\'t load here.');
+  $('app').hidden=false;drawFilters();summary();await players();if(rows[0])side(rows[0].code);
+ }catch(e){$('me').textContent='Could not connect';gate('Could not connect','Could not reach the Gauntlet database: '+err(e))}
+})();
+})();
+</script>
+</body>
+</html>
