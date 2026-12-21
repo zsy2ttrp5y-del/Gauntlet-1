@@ -3813,6 +3813,190 @@ setInterval(()=>T.refresh(),5000);setTimeout(()=>T.refresh(),300);
 })();
 </script>
 <script>
+/* Gauntlet + Airsoft sign-in gate. READY TO ADD, NOT LIVE (prepared Dec 21, 2026).
+   Needs build/v7-names-rewards-DRAFT.sql run in Supabase first.
+   Use in a game, after supabase-js loads and the client is made:
+       await GauntletSignIn.ready(sb, 'gauntlet');   // or 'airsoft'
+   It resolves once the player is signed in with Google or email, has a username and an @,
+   and is allowed in (before Dec 22 only staff are). Then the game carries on as before.
+   Every rule is also checked by the database, so editing this file can't get around them.
+   Old guest (anonymous) players keep their player ID and role: Google links to the guest account
+   ("Allow manual linking" must be on in Supabase > Authentication > Sign In / Providers). */
+(function () {
+  var MIN_PASSWORD = 8;      // keep the same as Supabase's minimum password length
+
+  var G_LOGO = '<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+
+  var CSS = '@import url("https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Barlow:wght@500;600;700&family=Roboto:wght@500&display=swap");' +
+    '#gsi{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;' +
+    'background:radial-gradient(circle at 35% 30%,#1d2632,#0a0d11 80%);color:#eef2f6;font:600 17px Barlow,system-ui,sans-serif;overflow:auto}' +
+    '#gsi *{box-sizing:border-box}#gsi .box{width:100%;max-width:460px;background:#1a2029;border:3px solid #2e3744;border-radius:18px;padding:26px 30px;' +
+    'box-shadow:0 6px 0 #0a0d11,0 24px 60px #000a;display:flex;flex-direction:column;gap:12px}' +
+    '#gsi h2{margin:0;font:700 36px/1 Oswald,sans-serif;letter-spacing:.04em}#gsi .eye{font:600 14px Oswald,sans-serif;letter-spacing:.14em;color:#a3adba}' +
+    '#gsi p{margin:0;color:#cfd6df;line-height:1.45}#gsi .small{font-size:14px;color:#8b96a3;line-height:1.4}' +
+    '#gsi label{font:600 15px Oswald,sans-serif;letter-spacing:.08em}#gsi input{width:100%;height:48px;background:#0b0f13;border:2px solid #3a4452;border-radius:10px;' +
+    'padding:0 14px;color:#eef2f6;font:600 18px Barlow,sans-serif}#gsi input.bad{border-color:#ff5a5a}#gsi input.good{border-color:#39d06f}' +
+    '#gsi button{cursor:pointer;font-family:inherit}#gsi button:focus-visible,#gsi input:focus-visible,#gsi a:focus-visible{outline:3px solid #ffc83d;outline-offset:3px}' +
+    '#gsi .go{height:52px;background:#ff7a1a;color:#140a02;border:0;border-radius:10px;font:700 22px Oswald,sans-serif;letter-spacing:.08em;box-shadow:inset 0 1px 0 #fff6,0 5px 0 #9c4300}' +
+    '#gsi .go:disabled{opacity:.6;cursor:wait}#gsi .gbtn{height:52px;width:100%;background:#131314;border:1px solid #8e918f;border-radius:4px;display:flex;align-items:center;' +
+    'justify-content:center;gap:14px;color:#e3e3e3;font:500 18px Roboto,Arial,sans-serif}#gsi .gbtn:hover{background:#1f1f21}' +
+    '#gsi .or{display:flex;align-items:center;gap:12px;color:#8b96a3;font:600 13px Oswald,sans-serif;letter-spacing:.14em}#gsi .or:before,#gsi .or:after{content:"";flex:1;height:2px;background:#2e3744}' +
+    '#gsi .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}#gsi .tab{min-height:40px;border-radius:8px;font-weight:700;font-size:16px;background:#12171e;color:#cfd6df;border:2px solid #3a4452}' +
+    '#gsi .tab[aria-pressed=true]{background:#eef2f6;color:#0f1318;border-color:#eef2f6}#gsi .msg{min-height:20px;font-size:15px;font-weight:700}#gsi .msg.bad{color:#ff8a8a}#gsi .msg.good{color:#6fe39a}' +
+    '#gsi .rules{display:flex;gap:16px;font-size:14px;color:#8b96a3}#gsi .rules .ok{color:#6fe39a}#gsi .rules .no{color:#ff8a8a}' +
+    '#gsi .idbox{display:flex;justify-content:space-between;align-items:center;background:#12171e;border:2px solid #2e3744;border-radius:10px;padding:10px 14px}' +
+    '#gsi .idbox b{font:700 22px ui-monospace,monospace}#gsi .disc{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:10px;background:#5865f2;color:#fff;text-decoration:none;font-weight:700}' +
+    '#gsi .link{background:none;border:0;color:#a3adba;text-decoration:underline;font-size:15px;align-self:center;min-height:32px}' +
+    '#gsi .field{display:flex;flex-direction:column;gap:4px}#gsi .at{position:relative}#gsi .at span{position:absolute;left:14px;top:0;height:48px;display:flex;align-items:center;color:#ffb67a;font:700 20px Oswald,sans-serif}#gsi .at input{padding-left:34px}';
+
+  var el, sb, game, done;
+  function $(s) { return el.querySelector(s); }
+  function show(html) { el.innerHTML = '<div class="box" role="dialog" aria-modal="true">' + html + '</div>'; }
+  function setMsg(sel, text, good) { var m = $(sel); if (m) { m.textContent = text || ''; m.className = 'msg ' + (good ? 'good' : 'bad'); } }
+  function here() { return location.origin + location.pathname; }
+  function isGuest(session) { return !session || session.user.is_anonymous; }
+
+  function signInScreen(mode) {
+    mode = mode || 'in';
+    show('<span class="eye">STEP 1 OF 2</span><h2>SIGN IN TO PLAY</h2>' +
+      '<button class="gbtn" data-google>' + G_LOGO + '<span>Sign in with Google</span></button>' +
+      '<div class="or">OR USE EMAIL</div>' +
+      '<div class="tabs" role="group" aria-label="Email sign-in"><button class="tab" data-in aria-pressed="' + (mode === 'in') + '">Sign in</button>' +
+      '<button class="tab" data-up aria-pressed="' + (mode === 'up') + '">Create account</button></div>' +
+      '<div class="field"><label for="gsi-e">EMAIL</label><input id="gsi-e" type="email" autocomplete="email"></div>' +
+      '<div class="field"><label for="gsi-p">PASSWORD</label><input id="gsi-p" type="password" autocomplete="' + (mode === 'up' ? 'new-password' : 'current-password') + '"></div>' +
+      '<div class="msg" id="gsi-m" role="status">' + (mode === 'up' ? '' : '') + '</div>' +
+      '<button class="go" data-email>' + (mode === 'up' ? 'CREATE ACCOUNT' : 'SIGN IN WITH EMAIL') + '</button>' +
+      '<span class="small">Other players never see your email. In voice chat, when someone reports a player, the last 30 seconds of that player\u2019s voice is saved for moderators. Clips are deleted within 2 days unless a report is open.</span>');
+    if (mode === 'up') setMsg('#gsi-m', 'At least ' + MIN_PASSWORD + ' characters.', true);
+    $('[data-in]').onclick = function () { signInScreen('in'); };
+    $('[data-up]').onclick = function () { signInScreen('up'); };
+    $('[data-google]').onclick = async function () {
+      var cur = (await sb.auth.getSession()).data.session, r;
+      if (cur && cur.user.is_anonymous) {            // keep the guest's player ID and role
+        r = await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: here() } });
+        if (!r.error) return;
+      }
+      r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } });
+      if (r.error) setMsg('#gsi-m', 'Google sign-in didn\u2019t start. Try again.');
+    };
+    $('[data-email]').onclick = async function () {
+      var email = $('#gsi-e').value.trim(), pw = $('#gsi-p').value, b = this, r;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMsg('#gsi-m', 'Enter your email address.');
+      if (!pw) return setMsg('#gsi-m', 'Enter your password.');
+      if (mode === 'up' && pw.length < MIN_PASSWORD) return setMsg('#gsi-m', 'Your password needs at least ' + MIN_PASSWORD + ' characters.');
+      b.disabled = true;
+      if (mode === 'up') {
+        var cur = (await sb.auth.getSession()).data.session;
+        r = cur && cur.user.is_anonymous
+          ? await sb.auth.updateUser({ email: email, password: pw }, { emailRedirectTo: here() })   // keeps the guest's ID
+          : await sb.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: here() } });
+        b.disabled = false;
+        if (r.error) return setMsg('#gsi-m', r.error.message);
+        return setMsg('#gsi-m', 'Check your email and tap the link to confirm, then sign in.', true);
+      }
+      r = await sb.auth.signInWithPassword({ email: email, password: pw });
+      b.disabled = false;
+      if (r.error) return setMsg('#gsi-m', 'That email and password don\u2019t match.');
+      check();
+    };
+  }
+
+  function waitScreen(code) {
+    show('<span class="eye">OPENS TUESDAY, DEC 22</span><h2>ALMOST TIME</h2>' +
+      '<p>Please wait until December 22nd, when this game comes out. We have very fun things planned for our game.</p>' +
+      '<div class="idbox"><span class="small">Your player ID</span><b></b></div>' +
+      '<button class="link" data-out>Sign out</button>');
+    $('.idbox b').textContent = code || '';
+    $('[data-out]').onclick = signOut;
+    setTimeout(check, 60000);   // opens by itself at launch
+  }
+
+  function namesScreen() {
+    show('<span class="eye">STEP 2 OF 2</span><h2>PICK YOUR NAMES</h2>' +
+      '<div class="field"><label for="gsi-u">USERNAME</label><input id="gsi-u" maxlength="20" autocomplete="off" placeholder="What everyone sees in-game">' +
+      '<span class="small">Doesn\u2019t have to be one of a kind. Spaces are fine.</span></div>' +
+      '<div class="field"><label for="gsi-h">YOUR @</label><div class="at"><span aria-hidden="true">@</span><input id="gsi-h" maxlength="20" autocomplete="off" spellcheck="false" aria-describedby="gsi-hm"></div>' +
+      '<span class="small">One of a kind, and only friends see it. Symbols like _ . - are fine but not needed.</span>' +
+      '<div class="rules"><span data-r="sp">No spaces</span><span data-r="num">Has a number</span><span data-r="free">Not taken yet</span></div></div>' +
+      '<div class="msg" id="gsi-hm" role="status"></div><button class="go" data-save>SAVE AND PLAY</button>');
+    var h = $('#gsi-h'), timer, last = '';
+    function rule(k, state) { var r = $('[data-r=' + k + ']'); r.className = state === true ? 'ok' : state === false ? 'no' : ''; }
+    function local(v) {
+      rule('sp', v ? !/\s/.test(v) : null); rule('num', v ? /[0-9]/.test(v) : null);
+      if (!v) return 'Pick your @ first.';
+      if (/\s/.test(v)) return 'Your @ can\u2019t have spaces.';
+      if (!/[0-9]/.test(v)) return 'Your @ needs at least one number.';
+      if (v.length < 3) return 'Your @ needs at least 3 characters.';
+      if (v.indexOf('@') >= 0) return 'Leave the @ out, it\u2019s added for you.';
+      return null;
+    }
+    h.oninput = function () {
+      var v = h.value.replace(/^@+/, ''); if (v !== h.value) h.value = v;
+      var p = local(v); h.className = ''; rule('free', null);
+      if (p) { if (v) { setMsg('#gsi-hm', p); h.className = 'bad'; } else setMsg('#gsi-hm', ''); return; }
+      clearTimeout(timer); last = v;
+      timer = setTimeout(async function () {
+        var r = await sb.rpc('handle_available', { p_handle: v });
+        if (v !== last || r.error) return;
+        rule('free', r.data); h.className = r.data ? 'good' : 'bad';
+        setMsg('#gsi-hm', r.data ? '@' + v + ' is free.' : 'That @ is already taken. Please make a new one.', r.data);
+      }, 350);
+    };
+    $('[data-save]').onclick = async function () {
+      var u = $('#gsi-u').value.trim(), v = h.value.trim(), p = local(v), b = this;
+      if (!u) return setMsg('#gsi-hm', 'Add a username too.');
+      if (p) return setMsg('#gsi-hm', p);
+      b.disabled = true;
+      var r = await sb.rpc('set_names', { p_username: u, p_handle: v });
+      b.disabled = false;
+      if (r.error) return setMsg('#gsi-hm', 'Couldn\u2019t save. Try again.');
+      if (!r.data.ok) return setMsg('#gsi-hm', {
+        taken: 'That @ is already taken. Please make a new one.', bad_handle: 'Your @ needs a number and no spaces.',
+        bad_username: 'Add a username (up to 20 characters).', google_only: 'Sign in with Google or email first.'
+      }[r.data.error] || 'Couldn\u2019t save. Try again.');
+      if (r.data.reward) {
+        show('<span class="eye">LAUNCH REWARD ADDED</span><h2>YOU\u2019RE IN</h2>' +
+          '<p>Founder\u2019s Ember badge, 1,000 Gauntlet coins, 1,000 Airsoft coins and the Ember Camo skin are yours.</p>' +
+          '<button class="go" data-play>PLAY</button>');
+        $('[data-play]').onclick = finish;
+      } else finish();
+    };
+  }
+
+  async function signOut() { await sb.auth.signOut(); signInScreen('in'); }
+  function finish() { el.remove(); if (done) { var d = done; done = null; d(); } }
+
+  async function check() {
+    if (!done) return;
+    var s = (await sb.auth.getSession()).data.session;
+    if (isGuest(s)) return signInScreen('in');
+    var hello = await sb.rpc('game_hello', { p_game: game });          // makes the player ID if new
+    var a = await sb.rpc('game_access');
+    if (hello.error || a.error) { show('<h2>CAN\u2019T CONNECT</h2><p>The game server didn\u2019t answer. Try again in a minute.</p><button class="go" data-retry>TRY AGAIN</button>'); $('[data-retry]').onclick = check; return; }
+    if (!a.data.allowed) {
+      if (a.data.why === 'not_launched') return waitScreen(a.data.code);
+      if (a.data.why === 'banned') return finish();                    // the game shows its own ban screen
+      return signInScreen('in');
+    }
+    var me = await sb.from('players').select('handle').eq('id', s.user.id).single();
+    if (!me.data || !me.data.handle) return namesScreen();
+    finish();
+  }
+
+  window.GauntletSignIn = {
+    ready: function (client, gameName) {
+      sb = client; game = gameName;
+      if (!document.getElementById('gsi-css')) { var st = document.createElement('style'); st.id = 'gsi-css'; st.textContent = CSS; document.head.appendChild(st); }
+      el = document.getElementById('gsi') || document.createElement('div'); el.id = 'gsi'; document.body.appendChild(el);
+      show('<p>Loading\u2026</p>');
+      return new Promise(function (resolve) { done = resolve; check(); });
+    }
+  };
+})();
+
+</script>
+<script>
 /* ---------- Gauntlet staff: roles, bans, mutes and live kicks (Supabase) ---------- */
 (function(){
 var GURL='https://kmidijqohuhguykidors.supabase.co',GKEY='sb_publishable_SZ03gV7EjuekS5QpSR6fkw_T4aytzEY';
@@ -3854,7 +4038,7 @@ async function hello(){var r=await G.sb.rpc('game_hello',{p_game:'gauntlet'});if
 async function live(){try{await G.sb.realtime.setAuth();G.ch=G.sb.channel('games-live',{config:{private:true}});G.ch.on('broadcast',{event:'mod'},function(m){var p=m&&m.payload||{};if(p.type==='server'){hello().catch(function(){});return}if(!G.me||p.code!==G.me.code)return;if(p.type==='kick')kicked();else if(p.type==='check')hello().catch(function(){})}).subscribe()}catch(e){}}
 async function start(){
  try{G.sb=supabase.createClient(GURL,GKEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'gauntlet-auth'}});
-  var s=await G.sb.auth.getSession();if(!s.data||!s.data.session){var a=await G.sb.auth.signInAnonymously();if(a.error)throw a.error}
+  await GauntletSignIn.ready(G.sb,'gauntlet');
   await hello();live();setInterval(function(){hello().catch(function(){})},60000);
   try{var rm=window.renderMenu;if(typeof rm=='function'&&!rm.__g){renderMenu=function(){var r=rm.apply(this,arguments);idLine();return r};renderMenu.__g=1}}catch(e){}
  }catch(e){try{console.warn('Gauntlet staff system offline',e)}catch(_){}}}
