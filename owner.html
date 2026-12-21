@@ -8,6 +8,7 @@
 <style>
 :root{--bg:#1fb5c9;--fg:#062f38;--card:#e6fbff;--bd:#0c7f92;--ac:#04515e;--hi:#c9f8ff;--red:#b3261e;--redbg:#ffe0e0;--amb:#7a5a00;--ambbg:#fff3c4;--grn:#11663a;--grnbg:#dcffe6}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--ac);font-weight:700}
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);border-bottom:2px solid var(--bd)}
@@ -198,7 +199,7 @@ function gate(title,text){$('gt').textContent=title;$('gp').textContent=text;$('
   if(!s.data.session){$('me').textContent='Not signed in';return gate('Sign in first','Open Gauntlet and sign in with your owner account, then come back to this page.')}
   const o=await sb.rpc('is_owner');if(o.error)throw o.error;
   const p=await sb.from('players').select('code').maybeSingle();myCode=p.data&&p.data.code||'';
-  $('me').innerHTML='Your ID <b class="mono">'+esc(myCode)+'</b>'+(o.data?' · <span class="pill r-owner">Owner</span>':'');
+  $('me').innerHTML=(myCode?'Your ID <b class="mono">'+esc(myCode)+'</b>':'Signed in')+(o.data?' · <span class="pill r-owner">Owner</span>':'');
   if(!o.data)return gate('This page is for the owner','Your account doesn\'t have the owner role, so the player list won\'t load here.');
   $('app').hidden=false;drawFilters();summary();await players();if(rows[0])side(rows[0].code);
  }catch(e){$('me').textContent='Could not connect';gate('Could not connect','Could not reach the Gauntlet database: '+err(e))}
