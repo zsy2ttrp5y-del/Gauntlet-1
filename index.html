@@ -5378,8 +5378,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
 
 </script>
 <script>
-/* Gauntlet + Airsoft sign-in gate. READY TO ADD, NOT LIVE (prepared Dec 21, 2026).
-   Needs build/v7-names-rewards-DRAFT.sql run in Supabase first.
+/* Gauntlet + Airsoft sign-in gate. Live in Gauntlet since Dec 21, 2026 (v7 database update is live).
    Use in a game, after supabase-js loads and the client is made:
        await GauntletSignIn.ready(sb, 'gauntlet');   // or 'airsoft'
    It resolves once the player is signed in with Google or email, has a username and an @,
@@ -5388,7 +5387,8 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
    Old guest (anonymous) players keep their player ID and role: Google links to the guest account
    ("Allow manual linking" must be on in Supabase > Authentication > Sign In / Providers). */
 (function () {
-  var MIN_PASSWORD = 8;      // keep the same as Supabase's minimum password length
+  var MIN_PASSWORD = 8;
+  var RECOVERY = /type=recovery/.test(location.hash + location.search);   // came back from a reset-password email      // keep the same as Supabase's minimum password length
 
   var G_LOGO = '<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
@@ -5412,6 +5412,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       '<div class="field"><label for="gsi-p">Password</label><input id="gsi-p" type="password" autocomplete="' + (mode === 'up' ? 'new-password' : 'current-password') + '"></div>' +
       '<div class="msg" id="gsi-m" role="status">' + (mode === 'up' ? '' : '') + '</div>' +
       '<button class="go" data-email>' + (mode === 'up' ? 'Create account' : 'Sign in with email') + '</button>' +
+      (mode === 'up' ? '' : '<button class="link" data-forgot>Forgot password?</button>') +
       '<span class="small">Other players never see your email. In voice chat, when someone reports a player, the last 30 seconds of that player\u2019s voice is saved for moderators. Clips are deleted within 2 days unless a report is open.</span>');
     if (mode === 'up') setMsg('#gsi-m', 'At least ' + MIN_PASSWORD + ' characters.', true);
     $('[data-in]').onclick = function () { signInScreen('in'); };
@@ -5424,6 +5425,15 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       }
       r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here() } });
       if (r.error) setMsg('#gsi-m', 'Google sign-in didn\u2019t start. Try again.');
+    };
+    if ($('[data-forgot]')) $('[data-forgot]').onclick = async function () {
+      var email = $('#gsi-e').value.trim(), b = this;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMsg('#gsi-m', 'Type your email above first, then tap Forgot password.');
+      b.disabled = true;
+      var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: here() });
+      b.disabled = false;
+      if (r.error) return setMsg('#gsi-m', r.error.message);
+      setMsg('#gsi-m', 'Check your email (and junk) for a link to set a new password.', true);
     };
     $('[data-email]').onclick = async function () {
       var email = $('#gsi-e').value.trim(), pw = $('#gsi-p').value, b = this, r;
@@ -5442,7 +5452,25 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       }
       r = await sb.auth.signInWithPassword({ email: email, password: pw });
       b.disabled = false;
-      if (r.error) return setMsg('#gsi-m', 'That email and password don\u2019t match.');
+      if (r.error) return setMsg('#gsi-m', /confirm/i.test(r.error.message) ? 'Confirm your email first: tap the link we sent you.' : 'That email and password don\u2019t match. Tap Forgot password to set a new one.');
+      check();
+    };
+  }
+
+  function newPasswordScreen() {
+    show('<span class="eye">Reset password</span><h2>Set a new password</h2>' +
+      '<div class="field"><label for="gsi-np">New password</label><input id="gsi-np" type="password" autocomplete="new-password"></div>' +
+      '<div class="msg" id="gsi-nm" role="status"></div><button class="go" data-setpw>Save new password</button>');
+    setMsg('#gsi-nm', 'At least ' + MIN_PASSWORD + ' characters.', true);
+    $('[data-setpw]').onclick = async function () {
+      var pw = $('#gsi-np').value, b = this;
+      if (pw.length < MIN_PASSWORD) return setMsg('#gsi-nm', 'Your password needs at least ' + MIN_PASSWORD + ' characters.');
+      b.disabled = true;
+      var r = await sb.auth.updateUser({ password: pw });
+      b.disabled = false;
+      if (r.error) return setMsg('#gsi-nm', r.error.message);
+      RECOVERY = false;
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
       check();
     };
   }
@@ -5524,6 +5552,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       }
       return;
     }
+    if (RECOVERY) return newPasswordScreen();
     var hello = await sb.rpc('game_hello', { p_game: game });          // makes the player ID if new
     var a = await sb.rpc('game_access');
     if (hello.error || a.error) { show('<h2>Can\u2019t connect</h2><p>The game server didn\u2019t answer. Try again in a minute.</p><button class="go" data-retry>Try again</button>'); $('[data-retry]').onclick = check; return; }
