@@ -5805,7 +5805,7 @@ function showBan(b){stopPlay();cover('gban','<div style="font-size:44px">&#12868
 function clearBan(){var o=document.getElementById('gban');if(o)o.remove()}
 function applyMute(m){try{if(m){var t=m.until?Date.parse(m.until):Date.now()+50*365*864e5;if(S.gmu!==t){S.cby=Math.max(S.cby||0,t);S.gmu=t;save()}}else if(S.gmu){if(S.cby===S.gmu)S.cby=0;delete S.gmu;save()}}catch(e){}}
 function kicked(){if(G.me&&G.me.role==='owner')return;stopPlay();var o=cover('gkick','<div style="font-size:44px">&#128098;</div><h2 style="margin:6px 0">You were kicked</h2><p>A Gauntlet staff member kicked you from the game.</p><button id="gkok" style="font:bold 16px system-ui;padding:8px 18px;border-radius:12px;border:0;background:#ffd54a;cursor:pointer">OK</button>');o.querySelector('#gkok').onclick=function(){location.reload()}}
-function staffBtn(){var b=document.getElementById('gstb');var r=G.me&&G.me.role;try{if(window.BetaButton)BetaButton.mount({me:G.me,base:''})}catch(e){}if(!r||(window.BetaButton&&!BetaButton.isStaff(r))){if(b)b.remove();return}if(!b){b=el('<button id="gstb" title="Staff" style="position:fixed;left:8px;bottom:8px;z-index:30;font:bold 13px system-ui;padding:5px 10px;border-radius:10px;border:2px solid #ffd54a;background:#1d2246;color:#ffd54a;cursor:pointer;opacity:.85">&#128737; Staff</button>');b.onclick=openStaff;document.body.appendChild(b)}}
+function staffBtn(){var b=document.getElementById('gstb');if(b)b.remove();try{if(window.BetaButton)BetaButton.mount({me:G.me,base:'',floating:false})}catch(e){}window.__gsOpenStaff=openStaff;try{if(window.__gsStaffRow)__gsStaffRow()}catch(e){}} /* Dec 23: Staff and Try new things are small buttons in Settings now (see the Settings script at the end), not on the game screen. */
 function openStaff(){var me=G.me;if(!me||!me.role)return;if(window.StaffPanel){try{StaffPanel.open({sb:G.sb,me:me,game:'gauntlet',ownerPage:'owner.html',loadLevel:function(){try{openFiles(2)}catch(e){}},editLevels:function(){try{openFiles(3)}catch(e){}},kick:function(c){try{if(window.GHUB_KICK)return GHUB_KICK(c)}catch(e){}}});return}catch(e){}}var p=me.perms||{};
  var h='<h2 style="margin:0 0 4px">&#128737; Staff</h2><div style="margin-bottom:10px">You are <b>'+esc(NAMES[me.role]||me.role)+'</b> &middot; ID <b>'+esc(me.code)+'</b></div><div style="display:flex;flex-direction:column;gap:8px">';
  if(p.kick||p.ban||p.mute)h+='<button data-s="page">Open staff page (kick'+(p.ban?', ban, mute':'')+(p.roles?', roles':'')+')</button>';
@@ -5871,6 +5871,35 @@ var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@su
       } catch (e) {}
       return r;
     };
+  } catch (e) {}
+})();
+</script>
+<script>
+/* Settings: small "Staff" and "Try new things" buttons (Dec 23, 2026, owner's ask: small, in Settings).
+   Staff shows only for staff roles (owner, moderator, developer, event staff, level editor).
+   Try new things shows only for beta testers and the owner. Everyone else sees nothing here.
+   The owner-only Admin button stays as it was. */
+(function () {
+  var SM = 'padding:3px 9px;font-size:12px;font-weight:700;border-radius:8px;min-height:0';
+  function row() {
+    var a = document.getElementById('set'); if (!a) return;
+    var old = document.getElementById('sstaffrow'); if (old) old.remove();
+    var me = window.GNT && GNT.me, B = window.BetaButton;
+    var staff = !!(me && me.role && (!B || B.isStaff(me.role))), beta = !!(B && B.canSee && B.canSee());
+    if (!staff && !beta) return;
+    var d = document.createElement('div'); d.className = 'srow'; d.id = 'sstaffrow';
+    d.innerHTML = '<b>' + (staff ? 'Staff' : 'Beta tester') + '</b>' +
+      (staff ? '<button id="sstaff" style="' + SM + '">&#128737; Staff</button>' : '') +
+      (beta ? '<button id="sbeta" style="' + SM + '">&#129514; Try new things</button>' : '');
+    var bm = document.getElementById('sbackmenu'), after = bm ? bm.parentNode : a.querySelector('h1');
+    if (after && after.parentNode === a && after.nextSibling) a.insertBefore(d, after.nextSibling); else a.appendChild(d);
+    var s = d.querySelector('#sstaff'); if (s) s.onclick = function () { try { closeSet(); } catch (e) {} try { window.__gsOpenStaff(); } catch (e) {} };
+    var t = d.querySelector('#sbeta'); if (t) t.onclick = function () { try { B.open(); } catch (e) {} };
+  }
+  window.__gsStaffRow = row;
+  try {
+    var orig = window.renderSet; if (typeof orig !== 'function') return;
+    renderSet = function () { var r = orig.apply(this, arguments); try { row(); } catch (e) {} return r; };
   } catch (e) {}
 })();
 </script>

@@ -8,7 +8,9 @@
    - Beta testers get no staff powers here or anywhere else. They should NOT see the Staff button: use
      BetaButton.isStaff(role) for that check (see staff/README.md).
    Use (after the game has its game_hello result):
-     BetaButton.mount({ me, base: '' });   // base = where the site's files are, e.g. '' or '../'
+     BetaButton.mount({ me, base: '', floating: false });   // base = where the site's files are, e.g. '' or '../'
+   floating: false (Dec 23, owner's ask) = no button on the game screen; the game puts a small
+   "Try new things" button in Settings instead and calls BetaButton.open(). BetaButton.canSee() says whether to show it.
    To add a new thing to try, add a line to ITEMS. */
 (function () {
   var STAFF = ['owner', 'moderator', 'developer', 'event_staff', 'level_editor'];
@@ -69,6 +71,7 @@
   function mount(o) {
     o = o || {}; me = o.me || null; base = o.base || '';
     if (!canSee(me)) { unmount(); return false; }
+    if (o.floating === false) { var f = doc().getElementById('gsbeta-btn'); if (f) f.remove(); return true; }
     style();
     if (!doc().getElementById('gsbeta-btn')) {
       var b = el('button', { id: 'gsbeta-btn', title: 'Try new things', 'aria-label': 'Try new things' }, '\u{1F9EA} Try new things');
@@ -77,5 +80,5 @@
     }
     return true;
   }
-  window.BetaButton = { mount: mount, unmount: unmount, open: open, close: close, isStaff: isStaff, ITEMS: ITEMS };
+  window.BetaButton = { canSee: function () { return canSee(me); }, mount: mount, unmount: unmount, open: open, close: close, isStaff: isStaff, ITEMS: ITEMS };
 })();

@@ -5230,7 +5230,7 @@ document.addEventListener('keydown',function(e){if(!A.muted||e.key!=='Enter'||!e
  var m=A.me&&A.me.mute;try{log('You are muted'+(m&&m.until?' until '+when(m.until):'')+'.','#ff7b7b')}catch(x){}},true);
 
 function buttons(){var me=A.me;var s=document.getElementById('akstaff'),r=document.getElementById('akrep');
- if(me&&me.role){if(!s){s=document.createElement('button');s.id='akstaff';s.className='ak-btn';s.style.bottom='96px';s.innerHTML='&#128737; Staff';s.onclick=function(){openStaff()};document.body.appendChild(s)}}else if(s)s.remove();
+ if(s)s.remove();/* Dec 23: Staff and Try new things are small buttons in Settings now (see the Settings script at the end) */try{if(window.BetaButton)BetaButton.mount({me:me,base:'../',floating:false})}catch(e){}
  if(me&&!r){r=document.createElement('button');r.id='akrep';r.className='ak-btn';r.style.bottom='58px';r.style.borderColor='#fff5';r.style.color='#ddd';r.innerHTML='&#9873; Report';r.onclick=openReport;document.body.appendChild(r)}}
 function apply(me){A.me=me;if(serverCheck(me))return;var b=document.getElementById('akban');if(me.ban)showBan(me.ban);else if(b){b.remove();setUI(false)}
  A.muted=!!me.mute;buttons();track()}
@@ -5355,6 +5355,40 @@ var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@su
       b.style.cssText = 'display:block;width:100%;margin:8px 0 4px;padding:10px 12px;border:0;border-radius:8px;font-weight:700;color:#fff;background:#1565c0;cursor:pointer';
       b.onclick = function () { location.href = '../'; };
       h.parentNode.insertBefore(b, h.nextSibling);
+    }
+  }
+  try { new MutationObserver(add).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  setInterval(add, 1000);
+})();
+</script>
+<script src="../beta-button.js"></script>
+<script>
+/* Settings: small "Staff" and "Try new things" buttons (Dec 23, 2026, owner's ask: small, in Settings).
+   Staff shows only for staff roles; Try new things only for beta testers and the owner. The owner-only Admin row stays as it was. */
+(function () {
+  var SM = 'padding:3px 9px;margin-left:6px;font-size:12px;font-weight:700;border:0;border-radius:8px;color:#fff;background:#2a2f3d;cursor:pointer';
+  function add() {
+    var A = window.ASTAFF, me = A && A.me, B = window.BetaButton;
+    var staff = !!(me && me.role && (!B || B.isStaff(me.role))), beta = !!(B && B.canSee && me && B.canSee());
+    var hs = document.getElementsByTagName('h2');
+    for (var i = 0; i < hs.length; i++) {
+      var h = hs[i], box = h.parentNode;
+      if (!/Settings/.test(h.textContent || '') || !box) continue;
+      var old = box.querySelector('#ak-staffrow'), want = (staff ? 's' : '') + (beta ? 'b' : '');
+      if (old && old.getAttribute('data-k') === want) continue;
+      if (old) old.remove();
+      if (!want) continue;
+      var d = document.createElement('div'); d.id = 'ak-staffrow'; d.setAttribute('data-k', want);
+      d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:6px;font-size:13px';
+      d.innerHTML = '<span>' + (staff ? '&#128737; Staff' : '&#129514; Beta tester') + '</span><span>' +
+        (staff ? '<button id="ak-sstaff" style="' + SM + '">Staff</button>' : '') +
+        (beta ? '<button id="ak-sbeta" style="' + SM + '">Try new things</button>' : '') + '</span>';
+      var bm = box.querySelector('#ak-backmenu'), ref = (bm || h).nextSibling;
+      box.insertBefore(d, ref);
+      var sb = d.querySelector('#ak-sstaff');
+      if (sb) sb.onclick = function () { var x = box.querySelector('#sx'); try { if (x) x.click(); } catch (e) {} try { A.openStaff(); } catch (e) {} };
+      var tb = d.querySelector('#ak-sbeta');
+      if (tb) tb.onclick = function () { try { B.open(); } catch (e) {} };
     }
   }
   try { new MutationObserver(add).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
