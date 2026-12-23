@@ -4652,12 +4652,23 @@ frame();
   };
 
   // ---- Online button, and Airsoft multiplayer from the Gauntlet menu (?play=online) ----
+  // Online lock (Dec 23, 2026): everyone can play offline; online is for staff only until the owner opens it.
+  function onlineOpen() { try { return !!(window.ASTAFF && ASTAFF.me && ASTAFF.me.role); } catch (e) { return false; } }
+  function noServers() {
+    var o = panel('<h2>Play online</h2><div class="ao-sub">We can\u2019t find any GauntletNet servers right now.</div><div><button id="aoc">Close</button></div>');
+    o.querySelector('#aoc').onclick = close;
+  }
   var b = document.createElement('button'); b.className = 'ak-btn'; b.style.cssText = 'position:fixed;right:12px;bottom:146px;z-index:6'; b.innerHTML = '&#127760; Online';
-  b.onclick = function () { mc.room ? show() : pickTeam('auto'); }; document.body.appendChild(b);
+  b.onclick = function () { if (!onlineOpen()) return noServers(); mc.room ? show() : pickTeam('auto'); }; document.body.appendChild(b);
   if (/[?&]play=online(&|$)/.test(location.search)) {
     var tries = 0;
     (function wait() {
-      token().then(function (t) { if (t) pickTeam('auto'); else if (++tries < 120) setTimeout(wait, 1000); });
+      token().then(function (t) {
+        var ready = t && window.ASTAFF && ASTAFF.me;
+        if (ready) { if (onlineOpen()) pickTeam('auto'); else noServers(); }
+        else if (++tries < 120) setTimeout(wait, 1000);
+        else if (t) noServers();
+      });
     })();
   }
 })();
@@ -5074,7 +5085,7 @@ console.log('v116 report a player + smoother frames ready');
     }
     if (hello.error || a.error) { show('<h2>Something went wrong</h2><p>We can\u2019t connect to GauntletNet. Please try again later.</p><button class="go" data-retry>Try again</button>'); $('[data-retry]').onclick = check; return; }
     if (!a.data.allowed) {
-      if (a.data.why === 'not_launched') return waitScreen(a.data.code);
+      if (a.data.why === 'not_launched') return finish();            // Dec 23: everyone plays offline; online stays staff-only in the game
       if (a.data.why === 'banned') return finish();                    // the game shows its own ban screen
       if (a.data.why === 'age_needed') return ageScreen();
       return signInScreen('in');

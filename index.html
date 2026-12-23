@@ -5704,7 +5704,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
     }
     if (hello.error || a.error) { show('<h2>Something went wrong</h2><p>We can\u2019t connect to GauntletNet. Please try again later.</p><button class="go" data-retry>Try again</button>'); $('[data-retry]').onclick = check; return; }
     if (!a.data.allowed) {
-      if (a.data.why === 'not_launched') return waitScreen(a.data.code);
+      if (a.data.why === 'not_launched') return finish();            // Dec 23: everyone plays offline; online stays staff-only in the game
       if (a.data.why === 'banned') return finish();                    // the game shows its own ban screen
       if (a.data.why === 'age_needed') return ageScreen();
       return signInScreen('in');

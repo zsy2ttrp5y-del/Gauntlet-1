@@ -98,6 +98,11 @@
     });
   }
 
+  // ---------- online lock (Dec 23, 2026) ----------
+  // Everyone can play offline. Online is for staff only until the owner opens it.
+  var NO_SERVERS = 'We can\u2019t find any GauntletNet servers right now.';
+  function onlineOpen() { try { return !!(window.GNT && GNT.me && GNT.me.role); } catch (e) { return false; } }
+
   // ---------- mode menu ----------
   function showMenu(note) {
     css(); hideHub(true);
@@ -111,7 +116,7 @@
       stage().appendChild(menuEl);
       $id('gh-off').onclick = function () { menuEl.style.display = 'none'; view = 'game'; try { toMenu(); } catch (e) {} };
       $id('gh-mp').onclick = function () { enterHub(); };
-      $id('gh-air').onclick = function () { location.href = window.AIRSOFT_URL || 'airsoft/?play=online'; };
+      $id('gh-air').onclick = function () { if (!onlineOpen()) { $id('gh-note').textContent = NO_SERVERS; return; } location.href = window.AIRSOFT_URL || 'airsoft/?play=online'; };
     }
     $id('gh-hi').textContent = 'Hi, ' + myName() + '! How do you want to play?';
     $id('gh-note').textContent = note || '';
@@ -168,6 +173,7 @@
   addEventListener('keyup', function (e) { keyDown[e.code] = 0; }, true);
 
   function enterHub() {
+    if (!onlineOpen()) { showMenu(NO_SERVERS); return; }
     var url = window.MATCH_SERVER_URL;
     if (!window.MATCH_FAKE && (!url || typeof MatchClient === 'undefined')) { showMenu('Multiplayer opens when the game servers are switched on.'); return; }
     $id('gh-note').textContent = 'Joining the hub…';
