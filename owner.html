@@ -40,10 +40,10 @@ tr.sel td,tr.sel th{background:var(--hi)}
 .mut{color:#3b6a74;font-size:14px}.mono{font-family:ui-monospace,Consolas,monospace;font-weight:700}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:700;border:2px solid var(--bd);background:var(--hi)}
 .r-owner,.r-developer{background:#ffe0e0;border-color:#c23b3b;color:#7a1414}.r-moderator{background:var(--grnbg);border-color:#1f8a3a;color:var(--grn)}
-.r-level_editor{background:#e3ecff;border-color:#3c63c8;color:#1d3a85}.r-event_staff{background:#fff0d9;border-color:#d96a00;color:#8a3a00}
+.r-level_editor{background:#e3ecff;border-color:#3c63c8;color:#1d3a85}.r-event_staff{background:#fff0d9;border-color:#d96a00;color:#8a3a00}.r-beta_tester{background:#f1e6ff;border-color:#7b3fc4;color:#4a1f80}
 .ban{background:var(--redbg);border-color:var(--red);color:var(--red)}.mute{background:var(--ambbg);border-color:#c99a00;color:var(--amb)}.on{background:var(--grnbg);border-color:#1f8a3a;color:var(--grn)}
 dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0 0 12px}dt{font-size:13px;color:#3b6a74}dd{margin:0;font-weight:700;overflow-wrap:anywhere}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grp{margin:12px 0 4px;font-size:13px;font-weight:800;color:var(--ac);text-transform:uppercase;letter-spacing:.06em}.act{display:flex;flex-direction:column;gap:2px}.act>button{width:100%}.hint{font-size:13px;color:#3b6a74;line-height:1.3}#help ol{margin:6px 0 0;padding-left:20px}#help li{margin:4px 0}
 .hist{display:flex;flex-direction:column;gap:4px;margin:6px 0 12px}.hist div{font-size:14px;padding-left:10px;border-left:3px solid var(--bd)}
 #msg{min-height:24px;font-weight:700}#msg.ok{color:var(--grn)}#msg.bad{color:var(--red)}
 .gate{max-width:520px;margin:80px auto;text-align:center}
@@ -53,14 +53,25 @@ dialog::backdrop{background:rgba(0,0,0,.45)}dialog label{display:block;margin:10
 </style>
 </head>
 <body>
-<header><h1>Player dashboard</h1><div id="me" class="mut">Signing in...</div></header>
+<header><div class="row" style="flex-wrap:nowrap"><button id="back" aria-label="Back to Gauntlet" title="Back to Gauntlet" style="width:44px;height:44px;min-width:44px;border-radius:22px;padding:0;display:inline-flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"></path></svg></button><h1>Player dashboard</h1></div><div class="row"><label title="Reads out what you point at or tab to" style="display:inline-flex;gap:6px;align-items:center;font-weight:700;min-height:40px"><input type="checkbox" id="ra" style="width:18px;height:18px;accent-color:var(--ac)"> Read aloud</label><div id="me" class="mut">Signing in...</div></div></header>
 
 <section id="gate" class="panel gate" hidden><h2 id="gt">This page is for the owner</h2><p id="gp"></p><p><a href="./">Back to Gauntlet</a></p></section>
 
 <main id="app" hidden>
+ <section id="help" class="panel" hidden aria-label="How this works"><h2>How this works</h2>
+  <ol><li><b>Players:</b> search or filter, then click a name. Their details and buttons open on the right.</li>
+  <li><b>Every button</b> says what it does under it. Ban, Remove role and Delete account ask you to confirm first.</li>
+  <li><b>Reports:</b> read what happened, then Mark handled. Ban appeals are under the reports. No voice is ever saved.</li>
+  <li><b>Banning</b> needs what for, how long and proof (a report or what you saw).</li>
+  <li><b>The back arrow</b> closes a box, or takes you back to Gauntlet.</li></ol>
+  <button id="helpClose" style="margin-top:8px">Got it</button></section>
+ <div id="alerts" class="panel" hidden style="border-color:#c23b3b;margin-bottom:12px" role="alert"></div>
+ <div id="evid" class="panel" hidden style="margin-bottom:12px"></div>
+ <section id="lock" class="panel" hidden style="margin-bottom:12px;border-color:#7a5a00" aria-label="Evidence lock"></section>
+ <input id="lockFile" type="file" accept=".asc,.txt,text/plain" hidden>
  <div class="tiles" id="tiles"></div>
  <div class="row" style="justify-content:space-between">
-  <div class="tabs" role="group" aria-label="Section"><button id="tP" aria-pressed="true">Players</button><button id="tR" aria-pressed="false">Reports <span id="rc"></span></button></div>
+  <div class="tabs" role="group" aria-label="Section"><button id="tP" aria-pressed="true">Players</button><button id="tR" aria-pressed="false">Reports <span id="rc"></span></button><button id="helpBtn" aria-expanded="false">How this works</button></div>
   <div id="msg" role="status"></div>
  </div>
 
@@ -81,17 +92,37 @@ dialog::backdrop{background:rgba(0,0,0,.45)}dialog label{display:block;margin:10
 
  <section id="vR" hidden aria-label="Reports">
   <div class="row" id="rfilters" role="group" aria-label="Report status" style="margin-bottom:10px"></div>
+  <p class="hint" style="margin:0 0 8px">Mark handled: moves the report out of your open list. Open player: shows their details and buttons.</p>
   <div class="wrap"><table><thead><tr><th scope="col">Reported player</th><th scope="col">Reason</th><th scope="col">Game</th><th scope="col">Reported by</th><th scope="col">When</th><th scope="col">Action</th></tr></thead><tbody id="rbody"></tbody></table></div>
-  <audio id="aud" controls hidden style="margin-top:10px;width:100%"></audio>
+  <div id="mailask" class="panel" hidden role="alert" style="margin:14px 0;border-color:var(--ac)"><p id="mailq" style="margin:0 0 10px;font-weight:700"></p><div class="row"><button class="p" id="mailyes">Confirm</button><button id="mailno">Cancel</button></div></div>
+  <h2 style="margin:18px 0 8px;font-size:20px">Ban appeals</h2>
+  <div class="wrap"><table><thead><tr><th scope="col">Player</th><th scope="col">Their appeal</th><th scope="col">The ban</th><th scope="col">When</th><th scope="col">Action</th></tr></thead><tbody id="abody"></tbody></table></div>
  </section>
 </main>
 
 <dialog id="dlg"><form method="dialog">
  <h2 id="dt">Ban</h2>
- <label for="dd">How long</label>
- <select id="dd"><option value="0.0417">1 hour</option><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Forever</option></select>
- <label for="dr">Why (the player sees this)</label><input id="dr" maxlength="200" placeholder="Optional for you">
- <div class="row" style="margin-top:14px;justify-content:flex-end"><button value="cancel">Cancel</button><button class="p" value="ok" id="dok">Ban</button></div>
+ <div id="dcatw"><label for="dcat">1. What for</label>
+ <select id="dcat"><option value="">Pick a reason</option><option value="cheating">Cheating</option><option value="hate">Hate</option><option value="harassment">Harassment</option><option value="bad_voice_chat">Bad voice chat</option><option value="bad_name">Bad name</option><option value="spamming">Spamming</option><option value="other">Other</option></select></div>
+ <label for="dr">What happened (the player sees this)</label><input id="dr" maxlength="200" placeholder="For example: flying on level 3">
+ <label for="dd">2. How long</label>
+ <select id="dd"><option value="">Pick how long</option><option value="0.0417">1 hour</option><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="30">30 days</option><option value="0">Forever</option></select>
+ <div id="dproofw"><label for="drep">3. Proof: a report about this player</label><select id="drep"></select>
+ <label for="dpn">Or what you saw</label><input id="dpn" maxlength="300" placeholder="Needed if you don't pick a report"></div>
+ <p id="dwhat" style="margin:10px 0 0;font-weight:700"></p>
+ <p id="dhint" class="mut" style="margin:8px 0 0"></p>
+ <div class="row" style="margin-top:14px;justify-content:flex-end"><button value="cancel">Cancel</button><button class="p" value="ok" id="dok">Ban player</button></div>
+</form></dialog>
+
+<dialog id="dlgDel"><form method="dialog">
+ <h2 id="delT">Delete account</h2>
+ <label for="delR">Reason</label>
+ <select id="delR"><option value="under_13">Under 13</option><option value="threats">Terroristic threats</option></select>
+ <div id="delWhenBox"><label for="delWhen">When</label>
+ <select id="delWhen"><option value="flag">Flag and capture: ban on their next sign-in and save their IP</option><option value="now">Ban now</option></select></div>
+ <p class="mut" id="delH"></p>
+ <label for="delC">Type the player ID again to confirm</label><input id="delC" maxlength="6" autocomplete="off" spellcheck="false">
+ <div class="row" style="margin-top:14px;justify-content:flex-end"><button value="cancel">Cancel</button><button class="d" value="ok">Delete account</button></div>
 </form></dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -103,7 +134,7 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'
 const ago=t=>{if(!t)return '';const s=(Date.now()-Date.parse(t))/1000;if(s<120)return 'Now';if(s<5400)return Math.round(s/60)+' min ago';if(s<129600)return Math.round(s/3600)+' h ago';return Math.round(s/86400)+' days ago'};
 const day=t=>t?new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
 const n=x=>Number(x||0).toLocaleString();
-const ROLE={owner:'Owner',moderator:'Moderator',developer:'Developer',level_editor:'Level editor',event_staff:'Event staff'};
+const ROLE={owner:'Owner',moderator:'Moderator',developer:'Developer',level_editor:'Level editor',event_staff:'Event staff',beta_tester:'Beta tester'};
 const METHOD={google:'Google',email:'Email',guest:'Guest',microsoft:'Microsoft'};
 const REASON={cheating:'Cheating',bad_voice_chat:'Bad voice chat',harassment:'Harassment',hate:'Hate',bad_name:'Bad name',spamming:'Spamming',other:'Other'};
 const ACT={coins_give:'Given coins',coins_take:'Coins taken',item_give:'Given a cosmetic',item_take:'Cosmetic taken',ban:'Banned',unban:'Unbanned',mute:'Muted',unmute:'Unmuted',report_done:'Report handled',role_give:'Given role',role_remove:'Role removed',clip_listen:'Clip played'};
@@ -114,7 +145,98 @@ const err=e=>(e&&(e.message||e.details))||'Something went wrong';
 async function live(){if(ch)return;await sb.realtime.setAuth();ch=sb.channel('games-live',{config:{private:true}});await new Promise(r=>{ch.subscribe(s=>{if(s==='SUBSCRIBED'||s==='CHANNEL_ERROR'||s==='TIMED_OUT')r()})})}
 async function nudge(code){try{await live();await ch.send({type:'broadcast',event:'mod',payload:{type:'check',code}})}catch(e){}}
 
+const SRC={next_sign_in:'Signed in after you flagged them',ai_flag:'AI heard a possible real-world threat'};
+const AIKIND={threat:'AI heard a possible real-world threat',safety:'AI heard someone may be in danger',slur:'AI heard the slur'};
+const srcText=x=>x.source==='ai_flag'&&AIKIND[x.kind]?AIKIND[x.kind]:(SRC[x.source]||x.source);
+async function alerts(){
+ const r=await sb.rpc('owner_threat_alerts');if(r.error)return;const a=r.data||[];$('alerts').hidden=!a.length;
+ $('alerts').innerHTML=a.length?'<b>Threat alerts</b>'+a.map(x=>`<div class="row" style="margin-top:6px"><span>${esc(day(x.at))} · ${esc(x.username||'')} <span class="mono">${esc(x.code||'')}</span> · ${esc(srcText(x))}</span><button data-ev="${x.id}">Open evidence</button></div>`).join(''):'';
+}
+// ---------- evidence lock (build/v18-evidence-lock-DRAFT.sql) ----------
+// The private key is made here and never leaves this device: it's saved in this browser behind the
+// owner's passphrase, plus a backup file. The database only has the public half, so it can lock but never unlock.
+const KEYSTORE='gauntlet-evidence-keys';let PGP=null,lockInfo=null,unlocked=null,unlockTimer=null,curEv=null,replaceArmed=false;
+function pgp(){if(window.openpgp)return Promise.resolve(window.openpgp);if(PGP)return PGP;
+ PGP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='vendor/openpgp.min.js';sc.onload=()=>window.openpgp?res(window.openpgp):rej(new Error('The lock tools didn\'t load'));sc.onerror=()=>{PGP=null;rej(new Error('The lock tools didn\'t load. Check your connection and try again.'))};document.head.appendChild(sc)});return PGP}
+const myKeys=()=>{try{return JSON.parse(localStorage.getItem(KEYSTORE)||'{}')}catch(e){return {}}};
+async function saveKey(o,armored){const k=await o.readPrivateKey({armoredKey:armored});const ids=k.getKeyIDs().map(x=>x.toHex().toUpperCase());const m=myKeys();ids.forEach(i=>{m[i]=armored});localStorage.setItem(KEYSTORE,JSON.stringify(m));return ids}
+function forget(){unlocked=null;clearTimeout(unlockTimer)}
+async function lockStatus(){
+ const r=await sb.rpc('owner_evidence_key');if(r.error)return;lockInfo=r.data||null;
+ const have=lockInfo&&myKeys()[String(lockInfo.key_id).toUpperCase()];const L=$('lock');
+ if(lockInfo&&have){L.hidden=true;L.innerHTML='';return}
+ L.hidden=false;L.innerHTML=lockInfo
+  ?`<h2>This device can't open locked reports yet</h2><p>Urgent reports are locked with your evidence lock. To open them here, load the backup key file you saved when you set it up.</p><div class="row"><button class="p" data-lockload>Load backup key file</button><button data-lockset>Make a new lock instead</button></div><p class="mut">A new lock only opens reports saved after it. Older reports still need the old backup file.</p>`
+  :`<h2>Set up the evidence lock</h2><p>Until you do, urgent reports keep <b>no IP address</b>. Once it's set up, the IP, device and words from an urgent report are locked so only you can open them.</p><button class="p" data-lockset>Set up evidence lock</button>`;
+}
+function lockForm(){const L=$('lock');L.hidden=false;replaceArmed=false;
+ L.innerHTML=`<h2>${lockInfo?'Make a new evidence lock':'Set up the evidence lock'}</h2>
+ <p>This device makes a lock key that only you hold. Urgent reports save the IP address, device and words locked with it. Nobody else can open them: not staff, not the game server, not the database, and not someone who steals a copy of it.</p>
+ <p><b>Pick a passphrase you'll remember</b>, at least 12 characters. A short sentence works well. Write it down somewhere safe. If you lose both this device's key and the backup file, nobody can open locked reports, not even you.</p>
+ <div class="row"><input id="lp1" type="password" autocomplete="new-password" aria-label="Passphrase" placeholder="Passphrase"><input id="lp2" type="password" autocomplete="new-password" aria-label="Passphrase again" placeholder="Type it again"></div>
+ <div class="row" style="margin-top:8px"><button class="p" data-lockmake>Make my lock</button><button data-lockcancel>Cancel</button></div>
+ <p class="mut">Your browser downloads a backup key file. Keep it off this device, like on a USB stick. It's useless without the passphrase.</p>`;
+ $('lp1').focus()}
+async function lockMake(b){
+ const p1=$('lp1').value,p2=$('lp2').value;
+ if(p1.length<12)return say('The passphrase needs at least 12 characters.');
+ if(p1!==p2)return say('The two passphrases don\'t match.');
+ if(lockInfo&&!replaceArmed){replaceArmed=true;b.textContent='Tap again to replace the lock';return say('Replacing the lock means new reports use the new key. Old reports still need your old backup file.')}
+ b.disabled=true;b.textContent='Making your lock…';
+ try{const o=await pgp();
+  const k=await o.generateKey({type:'rsa',rsaBits:4096,userIDs:[{name:'Gauntlet evidence lock'}],passphrase:p1,format:'armored'});
+  const r=await sb.rpc('owner_set_evidence_key',{p_public_key:k.publicKey,p_replace:!!lockInfo});
+  if(r.error){b.disabled=false;b.textContent='Make my lock';return say(err(r.error))}
+  await saveKey(o,k.privateKey);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([k.privateKey],{type:'text/plain'}));a.download='gauntlet-evidence-key-BACKUP.asc';document.body.appendChild(a);a.click();a.remove();
+  $('lp1').value=$('lp2').value='';forget();await lockStatus();
+  say('Your evidence lock is set up, and the backup key file downloaded. Keep it somewhere safe.',true);
+ }catch(e){b.disabled=false;b.textContent='Make my lock';say(err(e))}}
+$('lockFile').addEventListener('change',async()=>{const f=$('lockFile').files[0];$('lockFile').value='';if(!f)return;
+ try{const o=await pgp();const t=await f.text();
+  if(!/BEGIN PGP PRIVATE KEY BLOCK/.test(t))return say('That file isn\'t an evidence lock backup.');
+  const ids=await saveKey(o,t);await lockStatus();
+  say(lockInfo&&ids.includes(String(lockInfo.key_id).toUpperCase())?'This device can now open locked reports.':'Saved. This backup is for an older lock, so it opens older reports only.',true);
+ }catch(e){say('That file isn\'t an evidence lock backup.')}});
+async function unlock(){
+ const e=curEv;if(!e||!e.locked)return;const kid=String(e.sealed_key||'').toUpperCase();
+ try{const o=await pgp();let key=unlocked&&unlocked.ids.includes(kid)?unlocked.key:null;
+  if(!key){const armored=myKeys()[kid];if(!armored)return say('This device doesn\'t have the key for this report. Load your backup key file first.');
+   const pass=$('evPass')?$('evPass').value:'';if(!pass)return say('Type your lock passphrase first.');
+   try{key=await o.decryptKey({privateKey:await o.readPrivateKey({armoredKey:armored}),passphrase:pass})}catch(x){return say('That passphrase isn\'t right.')}
+   forget();unlocked={key,ids:key.getKeyIDs().map(x=>x.toHex().toUpperCase())};unlockTimer=setTimeout(forget,10*60*1000)}
+  const r=await o.decrypt({message:await o.readMessage({armoredMessage:e.locked}),decryptionKeys:key});const v=JSON.parse(r.data);
+  if(curEv!==e)return;
+  $('evIp').textContent=v.ip||'Not kept';$('evUa').textContent=v.user_agent||'Not kept';
+  if(v.said){$('evSaid').hidden=false;$('evSaid').innerHTML='<b>What the AI heard:</b> ';$('evSaid').append(document.createTextNode(v.said))}
+  if($('evUnlock'))$('evUnlock').remove();
+ }catch(x){say('This report couldn\'t be opened. It may have been changed, or it needs a different key.')}}
+async function evidence(id){
+ const r=await sb.rpc('owner_threat_evidence',{p_id:id});if(r.error)return say(err(r.error));const e=r.data;curEv=e;const others=(e.others||[]).map(o=>esc((o.username||'')+' '+(o.code||''))).join(', ');
+ const lk=e.locked?'Locked':'Not kept';
+ $('evid').hidden=false;$('evid').innerHTML=`<h2>Evidence #${esc(e.id)}</h2><dl>
+ <div><dt>When</dt><dd>${esc(new Date(e.at).toLocaleString())}</dd></div><div><dt>Player</dt><dd>${esc(e.username||'')} <span class="mono">${esc(e.player_code||'')}</span></dd></div>
+ <div><dt>Email</dt><dd>${esc(e.email||'Unknown')}</dd></div><div><dt>IP address</dt><dd class="mono" id="evIp">${lk}</dd></div>
+ <div><dt>Device</dt><dd id="evUa">${lk}</dd></div><div><dt>Game · match</dt><dd>${esc(e.game||'')} ${e.match_id?'· '+esc(e.match_id):''}</dd></div></dl>
+ ${e.locked?`<div id="evUnlock" class="row" style="margin-bottom:10px"><input id="evPass" type="password" autocomplete="off" aria-label="Lock passphrase" placeholder="Lock passphrase"><button class="p" data-evunlock>Unlock</button><span class="hint">Opens on this device only. Nothing you unlock is saved.</span></div>`:''}
+ <p id="evSaid" hidden></p>${e.ip_note?`<p class="mut">${esc(e.ip_note)}</p>`:''}${others?`<p><b>Others in the match:</b> ${others}</p>`:''}
+ <button data-evclose>Close</button>`;
+ if(e.locked&&unlocked&&unlocked.ids.includes(String(e.sealed_key||'').toUpperCase()))unlock();
+ alerts();
+}
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ev],[data-evclose],[data-evunlock],[data-lockset],[data-lockload],[data-lockmake],[data-lockcancel]');if(!b)return;
+ if(b.dataset.ev)return evidence(Number(b.dataset.ev));
+ if(b.hasAttribute('data-evunlock'))return unlock();
+ if(b.hasAttribute('data-evclose')){$('evid').hidden=true;$('evid').innerHTML='';curEv=null;return}
+ if(b.hasAttribute('data-lockset'))return lockForm();
+ if(b.hasAttribute('data-lockload'))return $('lockFile').click();
+ if(b.hasAttribute('data-lockmake'))return lockMake(b);
+ if(b.hasAttribute('data-lockcancel'))return lockStatus();
+ return;});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target&&ev.target.id==='evPass')unlock()});
+
 async function summary(){
+ alerts();lockStatus();
  const r=await sb.rpc('owner_dash_summary');if(r.error)return say(err(r.error));const s=r.data,m=s.by_method||{};
  $('tiles').innerHTML=[['Players',n(s.players),'all accounts'],['Online now',n(s.online_now),n(s.online_gauntlet)+' Gauntlet · '+n(s.online_airsoft)+' Airsoft'],['Seen today',n(s.seen_today),'last 24 hours'],['New this week',n(s.new_this_week),'joined in 7 days'],['Banned · muted',n(s.banned)+' · '+n(s.muted),'right now'],['Open reports',n(s.open_reports),Object.keys(m).map(k=>(METHOD[k]||k)+' '+m[k]).join(' · ')]]
   .map(t=>`<div class="tile"><span>${t[0]}</span><b>${t[1]}</b><span class="mut">${esc(t[2])}</span></div>`).join('');
@@ -136,7 +258,7 @@ async function players(append){
 async function side(code){
  picked=code;[...document.querySelectorAll('#pbody tr')].forEach(t=>t.classList.toggle('sel',!!t.querySelector(`[data-p="${CSS.escape(code)}"]`)));
  const x=rows.find(y=>y.code===code);const r=await sb.rpc('owner_dash_player',{p_code:code});if(r.error)return say(err(r.error));const d=r.data;if(!x)return;
- const self=code===myCode,isOwner=x.role==='owner';
+ const self=code===myCode,isOwner=x.role==='owner';pReports=d.reports||[];
  $('side').innerHTML=`<h2>${esc(x.username||'(no name yet)')}</h2><div style="color:var(--ac);font-weight:700;margin:-6px 0 10px">${x.handle?'@'+esc(x.handle):''}</div>
  <dl><div><dt>Player ID</dt><dd class="mono">${esc(x.code)}</dd></div><div><dt>Google name</dt><dd>${esc(x.google_name||'None')}</dd></div>
  <div><dt>Signs in with</dt><dd>${esc(METHOD[x.sign_in]||x.sign_in)}</dd></div><div><dt>Role</dt><dd>${esc(ROLE[x.role]||'Player')}</dd></div>
@@ -147,51 +269,87 @@ async function side(code){
  <div style="margin-top:8px"><b>Cosmetics:</b> ${d.cosmetics.length?d.cosmetics.map(c=>esc(c.item.replace(/_/g,' '))+' <span class="mut">('+esc(c.game)+')</span>').join(', '):'None'}</div>
  <div style="margin-top:8px"><b>Staff history</b></div><div class="hist">${d.history.length?d.history.map(h=>`<div>${esc(day(h.at))} · ${esc(ACT[h.action]||h.action)}${h.item&&h.action.startsWith('role')?' '+esc(ROLE[h.item]||h.item):h.item?': '+esc(h.item):''}${h.amount&&h.action.startsWith('coins')?' '+n(Math.abs(h.amount))+' ('+esc(h.game)+')':''}${h.by?' by '+esc(h.by):''}</div>`).join(''):'<div>Nothing yet</div>'}</div>
  ${self||isOwner?'<p class="mut">This is you. Your owner role can\'t be removed here.</p>':''}
+ <div class="grp">Voice and matches</div>
  <div class="acts">
-  <select id="rolePick" aria-label="Role to give" ${isOwner?'disabled':''}>${['moderator','developer','level_editor','event_staff'].map(v=>`<option value="${v}" ${v===x.role?'selected':''}>${ROLE[v]}</option>`).join('')}</select>
-  <button data-a="give" ${isOwner?'disabled':''}>Give role</button>
-  <button data-a="remove" class="d" ${(!x.role||isOwner)?'disabled':''}>Remove role</button>
-  <button data-a="${x.muted?'unmute':'mute'}" ${self?'disabled':''}>${x.muted?'Unmute':'Mute'}</button>
-  <button data-a="${x.banned?'unban':'ban'}" class="d" ${self?'disabled':''} style="grid-column:span 2">${x.banned?'Unban':'Ban'}</button>
+  <div class="act"><button data-a="${x.muted?'unmute':'mute'}" ${self?'disabled':''}>${x.muted?'Unmute':'Mute'}</button><span class="hint">${x.muted?'They can use voice chat again right away.':'They can\'t use voice chat until the time runs out.'}</span></div>
+  <div class="act"><button data-a="${x.banned?'unban':'ban'}" class="d" ${self?'disabled':''}>${x.banned?'Unban':'Ban'}</button><span class="hint">${x.banned?'They can play again right away.':'They can\'t play Gauntlet or Airsoft until the ban ends.'}</span></div>
+ </div>
+ <div class="grp">Roles</div>
+ <div class="acts">
+  <select id="rolePick" aria-label="Role to give" ${isOwner?'disabled':''} style="grid-column:span 2">${['moderator','developer','level_editor','event_staff','beta_tester'].map(v=>`<option value="${v}" ${v===x.role?'selected':''}>${ROLE[v]}</option>`).join('')}</select>
+  <div class="act"><button data-a="give" ${isOwner?'disabled':''}>Give role</button><span class="hint">Gives them the role you picked and its staff buttons.</span></div>
+  <div class="act"><button data-a="remove" class="d" ${(!x.role||isOwner)?'disabled':''}>Remove role</button><span class="hint">Takes their staff role away. They become a regular player.</span></div>
+ </div>
+ <div class="grp">Coins</div>
+ <div class="acts">
   <select id="cg" aria-label="Game for coins"><option value="gauntlet">Gauntlet coins</option><option value="airsoft">Airsoft coins</option></select>
   <input id="ca" type="number" min="1" step="1" placeholder="Amount" aria-label="Coin amount">
-  <button data-a="cgive" class="p">Give coins</button><button data-a="ctake">Take coins</button>
+  <div class="act"><button data-a="cgive" class="p">Give coins</button><span class="hint">Adds coins in the game you picked.</span></div>
+  <div class="act"><button data-a="ctake">Take coins</button><span class="hint">Removes coins in the game you picked.</span></div>
+ </div>
+ <div class="grp">Account</div>
+ <div class="acts">
+  <div class="act" style="grid-column:span 2"><button data-a="del" class="d" ${self||isOwner?'disabled':''}>Delete account</button><span class="hint">Deletes their account for good. Only for a player under 13 or a terroristic threat.</span></div>
  </div>
  <p class="mut" style="margin-bottom:0">${x.role&&!isOwner?'Removing a role sends them back to the waiting screen until launch.':''}</p>`;
 }
-function ask(kind,code){return new Promise(res=>{const d=$('dlg');$('dt').textContent=(kind==='ban'?'Ban ':'Mute ')+code;$('dok').textContent=kind==='ban'?'Ban':'Mute';$('dr').value='';d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?{days:parseFloat($('dd').value),reason:$('dr').value.trim()||null}:null);d.showModal()})}
+let pReports=[];
+function ask(kind,code){return new Promise(res=>{const d=$('dlg'),ban=kind==='ban';$('dt').textContent=(ban?'Ban ':'Mute ')+code;$('dok').textContent=ban?'Ban player':'Mute';
+ $('dcatw').hidden=!ban;$('dproofw').hidden=!ban;['dcat','dr','dd','dpn'].forEach(i=>$(i).value='');
+ $('drep').innerHTML='<option value="">'+(pReports.length?'Pick a report':'Nobody has reported this player')+'</option>'+pReports.map(r=>`<option value="${r.id}">${esc(REASON[r.category]||r.category||'Report')} report by ${esc(r.by||'?')}, ${esc(ago(r.at))}</option>`).join('');
+ $('dwhat').textContent=ban?'Banning '+code+' means they can\'t play Gauntlet or Airsoft until the ban ends.':'Muting '+code+' means they can\'t use voice chat until the time runs out.';$('dhint').textContent=ban?'Pick what for and how long, then add proof: a report or a note.':'';d.returnValue='';
+ $('dok').onclick=ev=>{const miss=ban&&!$('dcat').value?'Pick what the ban is for.':$('dd').value===''?'Pick how long.':ban&&!$('drep').value&&!$('dpn').value.trim()?'Add proof: pick a report or write what you saw.':'';if(miss){ev.preventDefault();$('dhint').textContent=miss}};
+ d.onclose=()=>res(d.returnValue==='ok'?{days:parseFloat($('dd').value),reason:$('dr').value.trim()||null,category:$('dcat').value,report:$('drep').value?Number($('drep').value):null,proof:$('dpn').value.trim()||null}:null);d.showModal()})}
+const DELHELP={under_13:'Deletes the account and all its data for good, right away: sign-in, names, coins, items and reports. This can\'t be undone.',threats:'Bans them forever and removes their names, coins and items. Reports about them are kept as evidence for police.',flag:'Nothing changes for them yet. The next time they open a game, their IP, device and email are saved for you, you get an alert here, and they are banned forever. Reports about them are kept.'};
+function askDelete(code){return new Promise(res=>{const d=$('dlgDel');$('delT').textContent='Delete account '+code;$('delC').value='';const h=()=>{const th=$('delR').value==='threats';$('delWhenBox').hidden=!th;$('delH').textContent=th&&$('delWhen').value==='flag'?DELHELP.flag:DELHELP[$('delR').value]};$('delR').onchange=h;$('delWhen').onchange=h;h();d.returnValue='';d.onclose=()=>res(d.returnValue==='ok'?{reason:$('delR').value,when:$('delWhen').value,confirm:$('delC').value.trim()}:null);d.showModal()})}
 async function refreshAfter(code,text){say(text,true);nudge(code);await players();summary();side(code)}
 async function act(a,btn){
  const code=picked;if(!code)return;let r;
  if(a==='give'){const role=$('rolePick').value;r=await sb.rpc('owner_set_role',{p_code:code,p_role:role});if(r.error)return say(err(r.error));return refreshAfter(code,code+' is now '+ROLE[role]+'.')}
- if(a==='remove'){if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent='Tap again to remove';return}r=await sb.rpc('owner_remove_role',{p_code:code});if(r.error)return say(err(r.error));return refreshAfter(code,r.data+'.')}
- if(a==='ban'||a==='mute'){const v=await ask(a,code);if(!v)return;r=await sb.rpc(a==='ban'?'staff_ban':'staff_mute',{p_code:code,p_days:v.days||null,p_reason:v.reason});if(r.error)return say(err(r.error));return refreshAfter(code,(a==='ban'?'Banned ':'Muted ')+code+'.')}
+ if(a==='remove'){if(btn.dataset.arm!=='1'){btn.dataset.arm='1';btn.textContent='Tap again to remove';const rx=rows.find(y=>y.code===code);say('Tap Remove role again to take '+(rx&&rx.role?ROLE[rx.role]:'their role')+' away from '+code+'. They become a regular player.');return}r=await sb.rpc('owner_remove_role',{p_code:code});if(r.error)return say(err(r.error));return refreshAfter(code,r.data+'.')}
+ if(a==='ban'||a==='mute'){const v=await ask(a,code);if(!v)return;r=a==='ban'?await sb.rpc('staff_ban_proof',{p_code:code,p_category:v.category,p_days:v.days,p_note:v.reason,p_report_id:v.report,p_proof_note:v.proof}):await sb.rpc('staff_mute',{p_code:code,p_days:v.days||null,p_reason:v.reason});if(r.error)return say(err(r.error));return refreshAfter(code,(a==='ban'?'Banned ':'Muted ')+code+'.')}
  if(a==='unban'||a==='unmute'){r=await sb.rpc(a==='unban'?'staff_unban':'staff_unmute',{p_code:code});if(r.error)return say(err(r.error));return refreshAfter(code,(a==='unban'?'Unbanned ':'Unmuted ')+code+'.')}
+ if(a==='del'){const v=await askDelete(code);if(!v)return;if(v.confirm.toUpperCase()!==code.toUpperCase())return say('The player ID didn\'t match, so nothing was deleted.');if(v.reason==='threats'&&v.when==='flag'){r=await sb.rpc('owner_flag_threat',{p_code:code,p_confirm:v.confirm});if(r.error)return say(err(r.error));return refreshAfter(code,r.data)}
+ r=await sb.rpc('owner_delete_account',{p_code:code,p_reason:v.reason,p_confirm:v.confirm});if(r.error)return say(err(r.error));say(r.data,true);nudge(code);picked=null;$('side').innerHTML='<p class="mut">Pick a player to see their details.</p>';await players();return summary()}
  if(a==='cgive'||a==='ctake'){const amt=parseInt($('ca').value,10);if(!(amt>0))return say('Type how many coins.');r=await sb.rpc('staff_coins',{p_code:code,p_game:$('cg').value,p_amount:a==='cgive'?amt:-amt});if(r.error)return say(err(r.error));return refreshAfter(code,code+' now has '+n(r.data)+' '+($('cg').value==='gauntlet'?'Gauntlet':'Airsoft')+' coins.')}
 }
 async function reports(){
  const r=await sb.rpc('owner_dash_reports',{p_status:rstatus,p_limit:100});if(r.error)return say(err(r.error));
  $('rbody').innerHTML=r.data.length?r.data.map(x=>`<tr><th scope="row">${esc(x.target_username||'')} <span style="color:var(--ac)">${x.target_handle?'@'+esc(x.target_handle):''}</span><br><span class="mono">${esc(x.target_code||'')}</span> ${x.target_banned?'<span class="pill ban">Banned</span>':''}${x.target_muted?' <span class="pill mute">Muted</span>':''}${x.target_open_reports>1?' <span class="mut">'+x.target_open_reports+' open</span>':''}</th>
  <td>${esc(REASON[x.category]||x.category||'')}<br><span class="mut">${esc((x.note||'').replace(/^[a-z_]+(: )?/,''))}</span></td><td>${esc(x.game==='airsoft'?'Airsoft':'Gauntlet')}</td><td>${x.reporter_handle?'@'+esc(x.reporter_handle):esc(x.reporter_code||'')}</td><td class="mut">${esc(ago(x.created_at))}</td>
- <td><div class="row">${x.has_clip&&!x.done_at?`<button data-clip="${x.id}">Play clip</button>`:''}${x.done_at?`<span class="mut">Handled${x.done_by_code?' by '+esc(x.done_by_code):''}</span>`:`<button class="p" data-done="${x.id}">Mark handled</button>`}<button data-open="${esc(x.target_code||'')}">Open player</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="mut">No reports here.</td></tr>';
+ <td><div class="row">${x.done_at?`<span class="mut">Handled${x.done_by_code?' by '+esc(x.done_by_code):''}</span>`:`<button class="p" data-done="${x.id}" title="Moves the report out of your open list.">Mark handled</button>`}<button data-open="${esc(x.target_code||'')}">Open player</button></div></td></tr>`).join(''):'<tr><td colspan="6" class="mut">No reports here.</td></tr>';
 }
-async function playClip(id){const r=await sb.rpc('staff_reports');if(r.error)return say(err(r.error));const x=r.data.find(y=>String(y.id)===String(id));if(!x||!x.clip_path)return say('That clip is gone.');
- const u=await sb.storage.from('report-clips').createSignedUrl(x.clip_path,120);if(u.error)return say(err(u.error));const a=$('aud');a.hidden=false;a.src=u.data.signedUrl;a.play().catch(()=>{});sb.rpc('staff_clip_reviewed',{p_report_id:Number(id)})}
-function tab(t){$('tP').setAttribute('aria-pressed',t==='P');$('tR').setAttribute('aria-pressed',t==='R');$('vP').hidden=t!=='P';$('vR').hidden=t!=='R';if(t==='R')reports()}
+async function appeals(){
+ const r=await sb.rpc('owner_appeals',{p_open_only:rstatus==='open'});if(r.error)return say(err(r.error));
+ const rows=rstatus==='done'?r.data.filter(x=>x.status!=='open'):r.data;
+ $('abody').innerHTML=rows.length?rows.map(x=>`<tr><th scope="row"><span class="mono">${esc(x.code||'')}</span><br><span class="mut">${esc(x.game==='airsoft'?'Airsoft':'Gauntlet')}</span></th>
+ <td>${esc(x.text||'')}</td><td>${esc(x.ban_reason||'')}<br><span class="mut">${x.ban_until?'Until '+esc(day(x.ban_until)):'Forever'}${x.still_banned?'':' · already over'}</span></td><td class="mut">${esc(ago(x.created_at))}</td>
+ <td><div class="row">${x.status==='open'?`<button class="p" data-appeal="${x.id}" data-ok="1" data-code="${esc(x.code||'')}">Accept and lift ban</button><button data-appeal="${x.id}" data-ok="0" data-code="${esc(x.code||'')}">Turn down</button>`:`<span class="mut">${x.status==='accepted'?'Accepted, ban lifted':'Turned down'}</span>`}<button data-open="${esc(x.code||'')}">Open player</button></div></td></tr>`).join(''):'<tr><td colspan="5" class="mut">No appeals here.</td></tr>';
+}
+function tab(t){$('tP').setAttribute('aria-pressed',t==='P');$('tR').setAttribute('aria-pressed',t==='R');$('vP').hidden=t!=='P';$('vR').hidden=t!=='R';if(t==='R'){reports();appeals()}}
 
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='back'){const open=[...document.querySelectorAll('dialog[open]')];if(open.length){open.forEach(x=>x.close('cancel'));return}location.href='index.html';return}
+ if(b.id==='helpBtn'||b.id==='helpClose'){const hp=$('help');hp.hidden=!hp.hidden;$('helpBtn').setAttribute('aria-expanded',String(!hp.hidden));return}
  if(b.id==='tP')return tab('P');if(b.id==='tR')return tab('R');if(b.id==='more')return players(true);
  if(b.dataset.f){filter=b.dataset.f;drawFilters();return players()}
- if(b.dataset.rf){rstatus=b.dataset.rf;drawFilters();return reports()}
+ if(b.dataset.rf){rstatus=b.dataset.rf;drawFilters();reports();return appeals()}
  if(b.dataset.p)return side(b.dataset.p);
  if(b.dataset.a)return act(b.dataset.a,b);
- if(b.dataset.clip)return playClip(b.dataset.clip);
  if(b.dataset.done){const r=await sb.rpc('staff_report_done',{p_id:Number(b.dataset.done)});if(r.error)return say(err(r.error));say('Report marked handled.',true);summary();return reports()}
+ if(b.dataset.appeal){const ok=b.dataset.ok==='1';if(ok&&b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to lift ban';return}const r=await sb.rpc('owner_answer_appeal',{p_id:Number(b.dataset.appeal),p_accept:ok,p_note:null});if(r.error)return say(err(r.error));if(ok)nudge(b.dataset.code);say(ok?'Appeal accepted. The ban is lifted.':'Appeal turned down. The ban stays.',true);summary();return appeals()}
  if(b.dataset.open){tab('P');$('q').value=b.dataset.open;await players();return side(b.dataset.open)}
 });
 let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>players(),300)};$('sort').onchange=()=>players();
 
+// ---- read aloud: reads what you point at or tab to (off until ticked) ----
+let rt=null,lastEl=null;const raOn=()=>{try{return localStorage.getItem('ownerDashReadAloud')==='1'}catch(e){return false}};
+function speak(t){if(!raOn()||!t||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).slice(0,220));u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+function readEl(e){if(!raOn())return;const el=e.target&&e.target.closest?e.target.closest('button,label,input,select,th,td,dt,dd,h1,h2,.tile,#msg'):null;if(!el||el===lastEl)return;clearTimeout(rt);
+ rt=setTimeout(()=>{lastEl=el;let t=el.getAttribute('aria-label')||el.textContent||'';if(el.matches('input,select')){const l=el.labels&&el.labels[0]?el.labels[0].textContent:(el.placeholder||'');t=el.type==='checkbox'?l+(el.checked?' on':' off'):l+' '+(el.tagName==='SELECT'?(el.selectedOptions[0]||{}).textContent||'':el.value||'')}speak(t.replace(/\s+/g,' ').trim())},e.type==='focusin'?0:350)}
+document.addEventListener('mouseover',readEl);document.addEventListener('focusin',readEl);
+$('ra').checked=raOn();$('ra').onchange=()=>{try{localStorage.setItem('ownerDashReadAloud',$('ra').checked?'1':'0')}catch(e){}if($('ra').checked){if(!window.speechSynthesis)say('This browser can\'t read aloud.');else speak('Read aloud is on. Point at anything to hear it.')}else try{speechSynthesis.cancel()}catch(e){}};
 function gate(title,text){$('gt').textContent=title;$('gp').textContent=text;$('gate').hidden=false}
 (async()=>{
  try{
@@ -202,6 +360,15 @@ function gate(title,text){$('gt').textContent=title;$('gp').textContent=text;$('
   $('me').innerHTML=(myCode?'Your ID <b class="mono">'+esc(myCode)+'</b>':'Signed in')+(o.data?' · <span class="pill r-owner">Owner</span>':'');
   if(!o.data)return gate('This page is for the owner','Your account doesn\'t have the owner role, so the player list won\'t load here.');
   $('app').hidden=false;drawFilters();summary();await players();if(rows[0])side(rows[0].code);
+  // A button in the appeal email opens owner.html?appeal=ID&do=keep|unban. Nothing happens until the
+  // signed-in owner presses Confirm here, so a forwarded email can't act on its own.
+  const qp=new URLSearchParams(location.search),aid=Number(qp.get('appeal')),ado=qp.get('do');
+  if(aid>0&&(ado==='keep'||ado==='unban')){tab('R');history.replaceState(null,'',location.pathname);
+   const all=await sb.rpc('owner_appeals',{p_open_only:false});const x=!all.error&&all.data.find(y=>y.id===aid);
+   if(!x)say('That appeal could not be found.');else if(x.status!=='open')say('That appeal was already answered.');
+   else{$('mailq').textContent=(ado==='unban'?'Unban ':'Keep banned: ')+x.code+(ado==='unban'?'? They can play again right away.':'? Their appeal is turned down.');$('mailask').hidden=false;
+    $('mailno').onclick=()=>{$('mailask').hidden=true};
+    $('mailyes').onclick=async()=>{const r=await sb.rpc('owner_answer_appeal',{p_id:aid,p_accept:ado==='unban',p_note:null});$('mailask').hidden=true;if(r.error)return say(err(r.error));if(ado==='unban')nudge(x.code);say(ado==='unban'?'Appeal accepted. The ban is lifted.':'Appeal turned down. The ban stays.',true);summary();appeals()}}}
  }catch(e){$('me').textContent='Could not connect';gate('Could not connect','Could not reach the Gauntlet database: '+err(e))}
 })();
 })();

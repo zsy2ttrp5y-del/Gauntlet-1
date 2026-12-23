@@ -616,8 +616,9 @@ function loop(ts){const dt=Math.min((ts-last)/1000||0,.1);last=ts;
  if(state=='edit'&&E&&E.ob){const tt=performance.now()/1000;E.ob.forEach(o=>{o.sh=OB[o.k][1](o,tt*o.s+o.ph)})}{const vs=state=='menu'&&$('dev').style.display!='flex'&&$('ldr').style.display!='flex'?'block':'none';if($('verlbl').style.display!==vs)$('verlbl').style.display=vs}$('touchzone').style.pointerEvents=state=='play'?'auto':'none';{const sb=$('sb'),v=(ZM.on&&cust===9&&state=='play'&&ZM.mode=='arena'&&!ZM.over)?'':'none';if(sb._v!==v){sb._v=v;sb.style.display=v}ZM.tick&&ZM.tick()}if(L&&state!='menu'||state=='menu')draw();if(state=='edit')edDraw();requestAnimationFrame(loop)}
 // ---------- input ----------
 const kd={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
-addEventListener('keydown',e=>{if(kd[e.code]){key[kd[e.code]]=1;e.preventDefault()}if(['Space','ArrowUp','KeyW'].includes(e.code)){key.j=1;if(!e.repeat&&state=='play')jb=(pon('buf')?.25:.12);e.preventDefault()}if(e.code=='Escape'&&state=='play')toMenu();if(['KeyB','ShiftLeft','ShiftRight'].includes(e.code)){if(S.infBoost)key.bh=1;else if(state=='play'&&!e.repeat)doBoost()}});
-addEventListener('keyup',e=>{if(['KeyB','ShiftLeft','ShiftRight'].includes(e.code))key.bh=0;if(kd[e.code])key[kd[e.code]]=0;if(['Space','ArrowUp','KeyW'].includes(e.code)){key.j=0;if(P&&!(L&&L.fly)&&P.vy<-250)P.vy*=.5}});
+const typingIn=e=>{const t=e.target;return !!t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable)};
+addEventListener('keydown',e=>{if(typingIn(e))return;if(kd[e.code]){key[kd[e.code]]=1;e.preventDefault()}if(['Space','ArrowUp','KeyW'].includes(e.code)){key.j=1;if(!e.repeat&&state=='play')jb=(pon('buf')?.25:.12);e.preventDefault()}if(e.code=='Escape'&&state=='play')toMenu();if(['KeyB','ShiftLeft','ShiftRight'].includes(e.code)){if(S.infBoost)key.bh=1;else if(state=='play'&&!e.repeat)doBoost()}});
+addEventListener('keyup',e=>{if(typingIn(e))return;if(['KeyB','ShiftLeft','ShiftRight'].includes(e.code))key.bh=0;if(kd[e.code])key[kd[e.code]]=0;if(['Space','ArrowUp','KeyW'].includes(e.code)){key.j=0;if(P&&!(L&&L.fly)&&P.vy<-250)P.vy*=.5}});
 const hold=(id,dn,up)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();dn()});['pointerup','pointercancel','pointerleave'].forEach(v=>b.addEventListener(v,up))};
 $('bb').addEventListener('pointerdown',e=>{e.preventDefault();if(S.infBoost)key.bh=1;else doBoost()});['pointerup','pointercancel','pointerleave'].forEach(n=>$('bb').addEventListener(n,()=>{key.bh=0}));addEventListener('blur',()=>{key.bh=0});hold('bl',()=>key.l=1,()=>key.l=0);hold('br',()=>key.r=1,()=>key.r=0);hold('bj',()=>{key.j=1;if(state=='play')jb=(pon('buf')?.25:.12)},()=>{key.j=0;if(P&&!(L&&L.fly)&&P.vy<-250)P.vy*=.5});
 // phone: hold anywhere on the screen to run forward (no going back)
@@ -5379,6 +5380,10 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
 </script>
 <script>
 /* Gauntlet + Airsoft sign-in gate. Live in Gauntlet since Dec 21, 2026 (v7 database update is live).
+   AGE STEP (DRAFT, Dec 21): asks for date of birth once; under 13 deletes the account and starts a
+   one-week wait (never shown to players: the screen only says they have to be 13). Not live yet.
+   Run build/v9-age-check-DRAFT.sql and put this file live at the same time: with the SQL alone,
+   the old gate has no birthday screen and players get stuck. Previous version: signin-gate.before-age.js.
    Use in a game, after supabase-js loads and the client is made:
        await GauntletSignIn.ready(sb, 'gauntlet');   // or 'airsoft'
    It resolves once the player is signed in with Google or email, has a username and an @,
@@ -5386,38 +5391,123 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
    Every rule is also checked by the database, so editing this file can't get around them.
    Old guest (anonymous) players keep their player ID and role: Google links to the guest account
    ("Allow manual linking" must be on in Supabase > Authentication > Sign In / Providers). */
+/* EMAIL LIMIT TIMER (DRAFT, Dec 22, not live). Copy of signin-gate.js (17:35 UTC) plus a live countdown
+   for when Supabase's email limit is reached. Supabase's free email service sends only 2 emails an hour for
+   the whole project (sign-up confirmations and password resets). Signing in with a password or Google sends
+   no email, so those keep working. Needs build/v15-email-timer-DRAFT.sql (rpc email_wait) for the live
+   time; without it the timer falls back to an estimate of up to 1 hour. */
 (function () {
   var MIN_PASSWORD = 8;
   var RECOVERY = /type=recovery/.test(location.hash + location.search);   // came back from a reset-password email      // keep the same as Supabase's minimum password length
 
   var G_LOGO = '<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 
-  var CSS = '@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@500&display=swap");#gsi{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--bg,#1fb5c9);color:var(--fg,#062f38);font:600 16px system-ui,-apple-system,"Segoe UI",sans-serif;overflow:auto}#gsi *{box-sizing:border-box}#gsi .box{width:100%;max-width:440px;background:var(--card,#e6fbff);border:2px solid var(--bd,#0c7f92);border-radius:12px;padding:22px 24px;box-shadow:0 4px 0 rgba(0,0,0,.18);display:flex;flex-direction:column;gap:12px;text-align:center}#gsi h2{margin:0;color:var(--ac,#04515e);font:800 clamp(24px,5vw,34px)/1.1 system-ui,-apple-system,"Segoe UI",sans-serif}#gsi .eye{font-size:13px;font-weight:700;letter-spacing:.08em;opacity:.75}#gsi p{margin:0;line-height:1.45}#gsi .small{font-size:13px;opacity:.8;line-height:1.4;font-weight:600}#gsi label{font-weight:700;font-size:14px;text-align:left}#gsi input{width:100%;height:44px;background:var(--card,#e6fbff);border:2px solid var(--bd,#0c7f92);border-radius:10px;padding:0 12px;color:var(--fg,#062f38);font:700 17px system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}#gsi input.bad{border-color:#c23b3b}#gsi input.good{border-color:#1f8a3a}#gsi button{cursor:pointer;font-family:inherit}#gsi button:focus-visible,#gsi input:focus-visible,#gsi a:focus-visible{outline:3px solid var(--ac,#04515e);outline-offset:2px}#gsi .go{min-height:46px;background:var(--ac,#04515e);color:var(--card,#e6fbff);border:2px solid var(--ac,#04515e);border-radius:10px;font:800 18px system-ui,-apple-system,"Segoe UI",sans-serif}#gsi .go:hover{filter:brightness(1.12)}#gsi .go:disabled{opacity:.4;cursor:wait}#gsi .gbtn{height:48px;width:100%;background:#131314;border:1px solid #8e918f;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:14px;color:#e3e3e3;font:500 17px Roboto,Arial,sans-serif}#gsi .gbtn:hover{background:#1f1f21}#gsi .or{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:700;letter-spacing:.1em;opacity:.75}#gsi .or:before,#gsi .or:after{content:"";flex:1;height:2px;background:var(--bd,#0c7f92);opacity:.6}#gsi .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}#gsi .tab{min-height:40px;border-radius:10px;font-weight:700;font-size:15px;background:var(--card,#e6fbff);color:var(--fg,#062f38);border:2px solid var(--bd,#0c7f92)}#gsi .tab[aria-pressed=true]{background:var(--ac,#04515e);color:var(--card,#e6fbff);border-color:var(--ac,#04515e)}#gsi .msg{min-height:20px;font-size:14px;font-weight:700}#gsi .msg.bad{color:#c23b3b}#gsi .msg.good{color:#1f8a3a}#gsi .rules{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:13px;opacity:.85}#gsi .rules .ok{color:#1f8a3a}#gsi .rules .no{color:#c23b3b}#gsi .idbox{display:flex;justify-content:space-between;align-items:center;background:var(--hi,#c9f8ff);border:2px solid var(--bd,#0c7f92);border-radius:10px;padding:10px 14px}#gsi .idbox b{font:800 22px ui-monospace,monospace;color:var(--ac,#04515e)}#gsi .link{background:none;border:0;color:var(--ac,#04515e);text-decoration:underline;font-size:15px;font-weight:700;align-self:center;min-height:32px}#gsi .field{display:flex;flex-direction:column;gap:4px;text-align:left}#gsi .at{position:relative}#gsi .at span{position:absolute;left:12px;top:0;height:44px;display:flex;align-items:center;color:var(--ac,#04515e);font-weight:800;font-size:19px}#gsi .at input{padding-left:32px}';
+  var CSS = '@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@500&display=swap");#gsi{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:var(--bg,#1fb5c9);color:var(--fg,#062f38);font:600 16px system-ui,-apple-system,"Segoe UI",sans-serif;overflow:auto}#gsi *{box-sizing:border-box}#gsi .agree{display:grid;gap:10px;text-align:left;margin:2px 0 14px;font-size:15px}#gsi .agree label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}#gsi .agree input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--ac,#04515e)}#gsi .agree a{color:var(--ac,#04515e);font-weight:700}#gsi button:disabled{opacity:.45;cursor:not-allowed}#gsi .box{width:100%;max-width:440px;background:var(--card,#e6fbff);border:2px solid var(--bd,#0c7f92);border-radius:12px;padding:22px 24px;box-shadow:0 4px 0 rgba(0,0,0,.18);display:flex;flex-direction:column;gap:12px;text-align:center}#gsi h2{margin:0;color:var(--ac,#04515e);font:800 clamp(24px,5vw,34px)/1.1 system-ui,-apple-system,"Segoe UI",sans-serif}#gsi .eye{font-size:13px;font-weight:700;letter-spacing:.08em;opacity:.75}#gsi p{margin:0;line-height:1.45}#gsi .ewait{border:2px solid var(--bd,#0b6b78);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px;font-weight:600;line-height:1.4;text-align:left}#gsi .ewait b{font-variant-numeric:tabular-nums;font-size:18px}#gsi .ewait[hidden]{display:none}#gsi .small{font-size:13px;opacity:.8;line-height:1.4;font-weight:600}#gsi label{font-weight:700;font-size:14px;text-align:left}#gsi input{width:100%;height:44px;background:var(--card,#e6fbff);border:2px solid var(--bd,#0c7f92);border-radius:10px;padding:0 12px;color:var(--fg,#062f38);font:700 17px system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}#gsi input.bad{border-color:#c23b3b}#gsi input.good{border-color:#1f8a3a}#gsi button{cursor:pointer;font-family:inherit}#gsi button:focus-visible,#gsi input:focus-visible,#gsi a:focus-visible{outline:3px solid var(--ac,#04515e);outline-offset:2px}#gsi .go{min-height:46px;background:var(--ac,#04515e);color:var(--card,#e6fbff);border:2px solid var(--ac,#04515e);border-radius:10px;font:800 18px system-ui,-apple-system,"Segoe UI",sans-serif}#gsi .go:hover{filter:brightness(1.12)}#gsi .go:disabled{opacity:.4;cursor:wait}#gsi .gbtn{height:48px;width:100%;background:#131314;border:1px solid #8e918f;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:14px;color:#e3e3e3;font:500 17px Roboto,Arial,sans-serif}#gsi .gbtn:hover{background:#1f1f21}#gsi .or{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:700;letter-spacing:.1em;opacity:.75}#gsi .or:before,#gsi .or:after{content:"";flex:1;height:2px;background:var(--bd,#0c7f92);opacity:.6}#gsi .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}#gsi .tab{min-height:40px;border-radius:10px;font-weight:700;font-size:15px;background:var(--card,#e6fbff);color:var(--fg,#062f38);border:2px solid var(--bd,#0c7f92)}#gsi .tab[aria-pressed=true]{background:var(--ac,#04515e);color:var(--card,#e6fbff);border-color:var(--ac,#04515e)}#gsi .msg{min-height:20px;font-size:14px;font-weight:700}#gsi .msg.bad{color:#c23b3b}#gsi .msg.good{color:#1f8a3a}#gsi .rules{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:13px;opacity:.85}#gsi .rules .ok{color:#1f8a3a}#gsi .rules .no{color:#c23b3b}#gsi .idbox{display:flex;justify-content:space-between;align-items:center;background:var(--hi,#c9f8ff);border:2px solid var(--bd,#0c7f92);border-radius:10px;padding:10px 14px}#gsi .idbox b{font:800 22px ui-monospace,monospace;color:var(--ac,#04515e)}#gsi .link{background:none;border:0;color:var(--ac,#04515e);text-decoration:underline;font-size:15px;font-weight:700;align-self:center;min-height:32px}#gsi .field{display:flex;flex-direction:column;gap:4px;text-align:left}#gsi .at{position:relative}#gsi .at span{position:absolute;left:12px;top:0;height:44px;display:flex;align-items:center;color:var(--ac,#04515e);font-weight:800;font-size:19px}#gsi .at input{padding-left:32px}';
 
   var el, sb, game, done;
   function $(s) { return el.querySelector(s); }
   function show(html) { el.innerHTML = '<div class="box" role="dialog" aria-modal="true">' + html + '</div>'; }
   function setMsg(sel, text, good) { var m = $(sel); if (m) { m.textContent = text || ''; m.className = 'msg ' + (good ? 'good' : 'bad'); } }
   function here() { return location.origin + location.pathname; }
+  /* ---- email limit timer (DRAFT) ---- */
+  var EW_KEY = 'gsi-email-wait', ewTick = null;
+  function ewUntil() { try { var t = +localStorage.getItem(EW_KEY) || 0; return t > Date.now() ? t : 0; } catch (e) { return 0; } }
+  function ewSet(t) { try { if (t > Date.now()) localStorage.setItem(EW_KEY, String(Math.max(t, ewUntil()))); } catch (e) {} }
+  function isLimit(err) {
+    return !!err && (err.status === 429 || /over_(email_send|request)_rate_limit/.test(err.code || '') ||
+      /rate limit|only request this after/i.test(err.message || ''));
+  }
+  // Live time from the database: when the next email slot frees up (server clock, so the player's clock can be off).
+  async function ewLive() {
+    try {
+      var r = await sb.rpc('email_wait');
+      if (r.error || !r.data) return 0;
+      if (r.data.left > 0 || !r.data.free_at) return -1;              // emails available now
+      return Date.now() + Math.max(0, Date.parse(r.data.free_at) - Date.parse(r.data.now));
+    } catch (e) { return 0; }
+  }
+  async function ewLearn(err) {      // called when Supabase refuses to send an email
+    var m = /after (\d+) seconds?/i.exec((err && err.message) || ''), t = 0;
+    if (m) t = Date.now() + (+m[1]) * 1000;                          // same person asked again too soon
+    else if (err && err.code === 'over_request_rate_limit') t = Date.now() + 5 * 60 * 1000;
+    else { t = await ewLive(); if (t <= Date.now()) t = Date.now() + 60 * 60 * 1000; }   // estimate: up to 1 hour
+    ewSet(t); return t;
+  }
+  function fmt(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+  }
+  // Shows the countdown on the sign-in screen and pauses only the buttons that send an email.
+  function ewShow(mode) {
+    var box = $('#gsi-ew'); if (!box) return;
+    clearInterval(ewTick);
+    function paint() {
+      if (!document.body.contains(box)) return clearInterval(ewTick);
+      var left = ewUntil() - Date.now(), send = mode === 'up' ? $('[data-email]') : $('[data-forgot]');
+      if (left <= 0) {
+        clearInterval(ewTick); box.hidden = true;
+        if (send) send.removeAttribute('data-ewait');
+        if (send && mode !== 'up') send.disabled = false;
+        if (send && mode === 'up') send.disabled = !($('#gsi-a13').checked && $('#gsi-atos').checked);
+        if (box.dataset.was) { delete box.dataset.was; setMsg('#gsi-m', 'Email is ready again.', true); }
+        return;
+      }
+      box.hidden = false; box.dataset.was = '1';
+      if (send) { send.disabled = true; send.setAttribute('data-ewait', '1'); }
+      box.innerHTML = (mode === 'up'
+        ? 'Our email limit was reached, so new email accounts are paused. Email sign-up opens again in about '
+        : 'Our email limit was reached, so password reset emails are paused. They work again in about ') +
+        '<b>' + fmt(left) + '</b>.<br>' + (mode === 'up'
+        ? 'You can sign in with Google right now.'
+        : 'Signing in with your password or Google still works.');
+    }
+    paint(); ewTick = setInterval(paint, 1000);
+  }
+  async function ewRefresh(mode) {   // check the live time each time the sign-in screen opens
+    var t = await ewLive();
+    if (t === -1) { try { localStorage.removeItem(EW_KEY); } catch (e) {} }
+    else if (t > Date.now()) ewSet(t);
+    ewShow(mode);
+  }
+
   function isGuest(session) { return !session || session.user.is_anonymous; }
 
+  /* SIGN-IN AGREEMENT (DRAFT, Dec 22, not live): two boxes players must tick before Google or email
+     sign-in or making an account. Remembered on this device once both are ticked. The page links open
+     the site's terms.html and privacy.html (one folder up from Airsoft). */
+  function AGREED() { try { return localStorage.getItem('gsi-agree') === '1'; } catch (e) { return false; } }
+  function DOCS() { return game === 'airsoft' ? '../' : ''; }
   function signInScreen(mode) {
     mode = mode || 'in';
     show('<span class="eye">Step 1 of 2</span><h2>Sign in to play</h2>' +
+      '<div class="agree"><label><input type="checkbox" id="gsi-a13"' + (AGREED() ? ' checked' : '') + '><span>I am 13 or older</span></label>' +
+      '<label><input type="checkbox" id="gsi-atos"' + (AGREED() ? ' checked' : '') + '><span>I agree to the <a href="' + DOCS() + 'terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="' + DOCS() + 'privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span></label></div>' +
       '<button class="gbtn" data-google>' + G_LOGO + '<span>Sign in with Google</span></button>' +
       '<div class="or">or use email</div>' +
       '<div class="tabs" role="group" aria-label="Email sign-in"><button class="tab" data-in aria-pressed="' + (mode === 'in') + '">Sign in</button>' +
       '<button class="tab" data-up aria-pressed="' + (mode === 'up') + '">Create account</button></div>' +
+      '<div class="ewait" id="gsi-ew" role="timer" aria-live="polite" hidden></div>' +
       '<div class="field"><label for="gsi-e">Email</label><input id="gsi-e" type="email" autocomplete="email"></div>' +
       '<div class="field"><label for="gsi-p">Password</label><input id="gsi-p" type="password" autocomplete="' + (mode === 'up' ? 'new-password' : 'current-password') + '"></div>' +
       '<div class="msg" id="gsi-m" role="status">' + (mode === 'up' ? '' : '') + '</div>' +
       '<button class="go" data-email>' + (mode === 'up' ? 'Create account' : 'Sign in with email') + '</button>' +
       (mode === 'up' ? '' : '<button class="link" data-forgot>Forgot password?</button>') +
-      '<span class="small">Other players never see your email. In voice chat, when someone reports a player, the last 30 seconds of that player\u2019s voice is saved for moderators. Clips are deleted within 2 days unless a report is open.</span>');
+      '<span class="small">Other players never see your email. Voice chat is checked live for safety. We never record or keep anyone\u2019s voice.</span>');
     if (mode === 'up') setMsg('#gsi-m', 'At least ' + MIN_PASSWORD + ' characters.', true);
+    function syncAgree() {
+      var ok = $('#gsi-a13').checked && $('#gsi-atos').checked;
+      $('[data-google]').disabled = !ok; $('[data-email]').disabled = !ok || $('[data-email]').hasAttribute('data-ewait');
+      try { if (ok) localStorage.setItem('gsi-agree', '1'); else localStorage.removeItem('gsi-agree'); } catch (e) {}
+      if (!ok) setMsg('#gsi-m', 'Tick both boxes to sign in.');
+      else if ($('#gsi-m').textContent === 'Tick both boxes to sign in.') setMsg('#gsi-m', mode === 'up' ? 'At least ' + MIN_PASSWORD + ' characters.' : '', true);
+      return ok;
+    }
+    $('#gsi-a13').onchange = syncAgree; $('#gsi-atos').onchange = syncAgree; syncAgree();
+    ewShow(mode); ewRefresh(mode);
     $('[data-in]').onclick = function () { signInScreen('in'); };
     $('[data-up]').onclick = function () { signInScreen('up'); };
     $('[data-google]').onclick = async function () {
+      if (!syncAgree()) return;
       var cur = (await sb.auth.getSession()).data.session, r;
       if (cur && cur.user.is_anonymous) {            // keep the guest's player ID and role
         r = await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: here() } });
@@ -5432,10 +5522,12 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       b.disabled = true;
       var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: here() });
       b.disabled = false;
+      if (r.error && isLimit(r.error)) { await ewLearn(r.error); setMsg('#gsi-m', ''); return ewShow(mode); }
       if (r.error) return setMsg('#gsi-m', r.error.message);
       setMsg('#gsi-m', 'Check your email (and junk) for a link to set a new password.', true);
     };
     $('[data-email]').onclick = async function () {
+      if (!syncAgree()) return;
       var email = $('#gsi-e').value.trim(), pw = $('#gsi-p').value, b = this, r;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMsg('#gsi-m', 'Enter your email address.');
       if (!pw) return setMsg('#gsi-m', 'Enter your password.');
@@ -5447,6 +5539,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
           ? await sb.auth.updateUser({ email: email, password: pw }, { emailRedirectTo: here() })   // keeps the guest's ID
           : await sb.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: here() } });
         b.disabled = false;
+        if (r.error && isLimit(r.error)) { await ewLearn(r.error); setMsg('#gsi-m', ''); return ewShow(mode); }
         if (r.error) return setMsg('#gsi-m', r.error.message);
         return setMsg('#gsi-m', 'Check your email and tap the link to confirm, then sign in.', true);
       }
@@ -5505,8 +5598,9 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       return null;
     }
     h.oninput = function () {
-      var v = h.value.replace(/^@+/, ''); if (v !== h.value) h.value = v;
+      var sp = /\s/.test(h.value), v = h.value.replace(/^@+/, '').replace(/\s+/g, ''); if (v !== h.value) h.value = v;
       var p = local(v); h.className = ''; rule('free', null);
+      if (sp) { setMsg('#gsi-hm', 'Your @ can\u2019t have spaces.'); h.className = 'bad'; if (!p) { clearTimeout(timer); timer = setTimeout(h.oninput, 1200); } return; }
       if (p) { if (v) { setMsg('#gsi-hm', p); h.className = 'bad'; } else setMsg('#gsi-hm', ''); return; }
       clearTimeout(timer); last = v;
       timer = setTimeout(async function () {
@@ -5524,16 +5618,65 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       var r = await sb.rpc('set_names', { p_username: u, p_handle: v });
       b.disabled = false;
       if (r.error) return setMsg('#gsi-hm', 'Couldn\u2019t save. Try again.');
-      if (!r.data.ok) return setMsg('#gsi-hm', {
-        taken: 'That @ is already taken. Please make a new one.', bad_handle: 'Your @ needs a number and no spaces.',
-        bad_username: 'Add a username (up to 20 characters).', google_only: 'Sign in with Google or email first.'
-      }[r.data.error] || 'Couldn\u2019t save. Try again.');
+      if (!r.data.ok) {
+        var e = r.data.error;
+        if (e === 'bad_name') {                       // name filter (database: v12-name-filter-DRAFT.sql)
+          var left = r.data.strikes_left;
+          return setMsg('#gsi-hm', 'That ' + (r.data.field === 'handle' ? '@ name' : 'username') +
+            ' isn\u2019t allowed. Please pick another one. ' +
+            (left === 1 ? 'One more blocked name' : left + ' more blocked names') +
+            ' and you won\u2019t be able to make an account for 3 days.');
+        }
+        if (e === 'name_locked') {
+          b.disabled = true;
+          return setMsg('#gsi-hm', 'Too many blocked names. You can finish your account after ' +
+            new Date(r.data.until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '.');
+        }
+        return setMsg('#gsi-hm', {
+          taken: 'That @ is already taken. Please make a new one.', bad_handle: 'Your @ needs a number and no spaces.',
+          bad_username: 'Add a username (up to 20 characters).', google_only: 'Sign in with Google or email first.'
+        }[e] || 'Couldn\u2019t save. Try again.');
+      }
       if (r.data.reward) {
         show('<span class="eye">Launch reward added</span><h2>You\u2019re in</h2>' +
           '<p>Founder\u2019s Ember badge, 1,000 Gauntlet coins, 1,000 Airsoft coins and the Ember Camo skin are yours.</p>' +
           '<button class="go" data-play>Play</button>');
         $('[data-play]').onclick = finish;
       } else finish();
+    };
+  }
+
+  // Age check (database: v9-age-check-DRAFT.sql). The date of birth goes only to set_birth_date;
+  // the game never reads it back, and only the owner can see it.
+  var AGE_BLOCK = 'gsi-age-block';
+  function blockedScreen() {
+    show('<h2>You have to be 13 to play this game.</h2>');
+  }
+  function ageBlocked() {   // flag holds the time the database's wait ends; it clears itself after that
+    try { var t = Number(localStorage.getItem(AGE_BLOCK)); if (t > Date.now()) return true; localStorage.removeItem(AGE_BLOCK); } catch (e) {}
+    return false;
+  }
+  function ageScreen() {
+    show('<span class="eye">One more step</span><h2>When is your birthday?</h2>' +
+      '<div class="field"><label for="gsi-dob">Date of birth</label><input id="gsi-dob" type="date" autocomplete="bday"></div>' +
+      '<span class="small">We ask once. Only the game\u2019s owner can see it, not moderators or other players.</span>' +
+      '<div class="msg" id="gsi-am" role="status"></div><button class="go" data-age>Next</button>');
+    var dob = $('#gsi-dob'); dob.max = new Date().toISOString().slice(0, 10);
+    $('[data-age]').onclick = async function () {
+      var v = dob.value, b = this;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return setMsg('#gsi-am', 'Enter your date of birth.');
+      b.disabled = true;
+      var r = await sb.rpc('set_birth_date', { p_birth: v });
+      b.disabled = false;
+      if (r.error) return setMsg('#gsi-am', 'Couldn\u2019t save. Try again.');
+      if (r.data.ok) return check();
+      if (r.data.error === 'too_young') {
+        try { localStorage.setItem(AGE_BLOCK, String(Date.parse(r.data.wait_until) || Date.now() + 6048e5)); } catch (e) {}
+        try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+        return blockedScreen();
+      }
+      setMsg('#gsi-am', { bad_date: 'That date doesn\u2019t look right. Check it and try again.',
+        check_date: 'Check that date and try again.', google_only: 'Sign in with Google or email first.' }[r.data.error] || 'Couldn\u2019t save. Try again.');
     };
   }
 
@@ -5544,6 +5687,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
     if (!done) return;
     var s = (await sb.auth.getSession()).data.session;
     if (isGuest(s)) {
+      if (ageBlocked()) return blockedScreen();
       signInScreen('in');
       var q = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + (location.search || '').replace(/^\?/, ''));
       if (q.get('error_description') || q.get('error')) {
@@ -5555,15 +5699,72 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
     if (RECOVERY) return newPasswordScreen();
     var hello = await sb.rpc('game_hello', { p_game: game });          // makes the player ID if new
     var a = await sb.rpc('game_access');
-    if (hello.error || a.error) { show('<h2>Can\u2019t connect</h2><p>The game server didn\u2019t answer. Try again in a minute.</p><button class="go" data-retry>Try again</button>'); $('[data-retry]').onclick = check; return; }
+    if (hello.error || a.error) {                                     // sign-in left over from a deleted account
+      try { var u = await sb.auth.getUser(); if (u.error && (u.error.status === 401 || u.error.status === 403)) { await sb.auth.signOut({ scope: 'local' }); return check(); } } catch (e) {}
+    }
+    if (hello.error || a.error) { show('<h2>Something went wrong</h2><p>We can\u2019t connect to GauntletNet. Please try again later.</p><button class="go" data-retry>Try again</button>'); $('[data-retry]').onclick = check; return; }
     if (!a.data.allowed) {
       if (a.data.why === 'not_launched') return waitScreen(a.data.code);
       if (a.data.why === 'banned') return finish();                    // the game shows its own ban screen
+      if (a.data.why === 'age_needed') return ageScreen();
       return signInScreen('in');
     }
     var me = await sb.from('players').select('handle').eq('id', s.user.id).single();
     if (!me.data || !me.data.handle) return namesScreen();
     finish();
+  }
+
+  /* INTRO ANIMATION (DRAFT, Dec 22, not live): about 5.5 seconds before the sign-in screen.
+     The studio logo rises out of drifting fog, spins around twice, then shoots at the player with a
+     blue-white flash; the game's name appears and everything fades into the sign-in screen.
+     Plays once per visit (sessionStorage), skips on any tap or key, and is off when the device asks for
+     reduced motion. The sign-in screen loads underneath while it plays, so it adds no waiting. */
+  var INTRO_LOGO = 'data:image/webp;base64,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';
+  function intro(gameName) {
+    try {
+      if (sessionStorage.getItem('gsi-intro')) return;
+      sessionStorage.setItem('gsi-intro', '1');
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    } catch (e) { return; }
+    var title = gameName === 'airsoft' ? 'Airsoft Arena' : 'Gauntlet';
+    if (!document.getElementById('gsi-intro-css')) {
+      var st = document.createElement('style'); st.id = 'gsi-intro-css';
+      st.textContent = '#gsi-intro{position:fixed;inset:0;z-index:2147483100;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 50% 55%,#0a2357 0%,#030a22 50%,#01030b 100%);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .45s ease}' +
+        '#gsi-intro.out{opacity:0}' +
+        '#gsi-intro .st{position:absolute;inset:0;display:grid;place-items:center;perspective:900px}' +
+        '#gsi-intro .fog{position:absolute;inset:-20%;filter:blur(30px);pointer-events:none}' +
+        '#gsi-intro .fog i{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(140,175,230,.34),transparent);animation:gsiDrift 12s linear infinite}' +
+        '#gsi-intro .r1{animation:gsiRise 2s cubic-bezier(.2,.7,.3,1) both}' +
+        '#gsi-intro .r2{transform-style:preserve-3d;animation:gsiSpin 1.6s ease-in-out 2s both}' +
+        '#gsi-intro .r3{animation:gsiShoot .7s cubic-bezier(.6,0,.9,.4) 3.6s both}' +
+        '#gsi-intro img{display:block;width:min(46vmin,340px);height:min(46vmin,340px);border-radius:22%;box-shadow:0 0 60px rgba(40,120,255,.6);animation:gsiGlow 1.2s ease-in-out infinite alternate}' +
+        '#gsi-intro .fl{position:absolute;inset:0;background:#bfe0ff;opacity:0;pointer-events:none;animation:gsiFlash .9s ease-out 4.15s both}' +
+        '#gsi-intro .tt{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:900;font-size:clamp(32px,8vmin,66px);letter-spacing:.14em;text-transform:uppercase;text-shadow:0 0 18px #3d8bff,0 0 44px #1f5fd1;opacity:0;animation:gsiTitle .6s ease-out 4.5s both}' +
+        '#gsi-intro .sk{position:absolute;left:0;right:0;bottom:22px;text-align:center;color:rgba(200,225,255,.55);font-size:13px;font-weight:600}' +
+        '@keyframes gsiDrift{from{transform:translateX(-15%)}to{transform:translateX(15%)}}' +
+        '@keyframes gsiRise{from{opacity:0;transform:translateY(38vh) scale(.6);filter:blur(10px)}to{opacity:1;transform:none;filter:blur(0)}}' +
+        '@keyframes gsiSpin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}' +
+        '@keyframes gsiShoot{from{transform:translateZ(0);opacity:1}to{transform:translateZ(850px);opacity:0}}' +
+        '@keyframes gsiGlow{from{box-shadow:0 0 30px rgba(40,120,255,.45)}to{box-shadow:0 0 80px rgba(90,170,255,.85)}}' +
+        '@keyframes gsiFlash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}' +
+        '@keyframes gsiTitle{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}';
+      document.head.appendChild(st);
+    }
+    var fog = '';
+    for (var i = 0; i < 9; i++) fog += '<i style="left:' + (i * 13 % 90) + '%;top:' + (45 + i * 7 % 40) + '%;width:' + (40 + i * 6) + 'vmax;height:' + (18 + i * 3) + 'vmax;animation-duration:' + (10 + i * 2) + 's;animation-direction:' + (i % 2 ? 'reverse' : 'normal') + '"></i>';
+    var o = document.createElement('div'); o.id = 'gsi-intro'; o.setAttribute('aria-hidden', 'true');
+    o.innerHTML = '<div class="fog">' + fog + '</div><div class="st"><div class="r1"><div class="r2"><div class="r3"><img alt="" src="' + INTRO_LOGO + '"></div></div></div></div>' +
+      '<div class="fl"></div><div class="tt">' + title + '</div><div class="sk">Tap to skip</div>';
+    var gone = false, t;
+    function end() {
+      if (gone) return; gone = true; clearTimeout(t); o.classList.add('out');
+      ['pointerdown', 'keydown'].forEach(function (k) { removeEventListener(k, skip, true); });
+      setTimeout(function () { o.remove(); }, 460);
+    }
+    function skip(e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); end(); }
+    ['pointerdown', 'keydown'].forEach(function (k) { addEventListener(k, skip, true); });
+    document.body.appendChild(o);
+    t = setTimeout(end, 5400);
   }
 
   window.GauntletSignIn = {
@@ -5572,6 +5773,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
       if (!document.getElementById('gsi-css')) { var st = document.createElement('style'); st.id = 'gsi-css'; st.textContent = CSS; document.head.appendChild(st); }
       el = document.getElementById('gsi') || document.createElement('div'); el.id = 'gsi'; document.body.appendChild(el);
       show('<p>Loading\u2026</p>');
+      intro(gameName);
       return new Promise(function (resolve) { done = resolve; check(); });
     }
   };
@@ -5582,7 +5784,7 @@ window.__imgai={open,support,installed,makeTok,generate,tierOf,remove,STYLES,BAD
 (function(){
 var GURL='https://kmidijqohuhguykidors.supabase.co',GKEY='sb_publishable_SZ03gV7EjuekS5QpSR6fkw_T4aytzEY';
 var G=window.GNT={me:null,sb:null,ch:null};
-var NAMES={owner:'Owner',moderator:'Moderator',developer:'Developer',event_staff:'Event staff',level_editor:'Level editor'};
+var NAMES={owner:'Owner',moderator:'Moderator',developer:'Developer',event_staff:'Event staff',level_editor:'Level editor',beta_tester:'Beta tester'};
 function el(h){var d=document.createElement('div');d.innerHTML=h;return d.firstElementChild}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function when(u){if(!u)return 'forever';try{return new Date(u).toLocaleString()}catch(e){return String(u)}}
@@ -5592,8 +5794,8 @@ function showBan(b){stopPlay();cover('gban','<div style="font-size:44px">&#12868
 function clearBan(){var o=document.getElementById('gban');if(o)o.remove()}
 function applyMute(m){try{if(m){var t=m.until?Date.parse(m.until):Date.now()+50*365*864e5;if(S.gmu!==t){S.cby=Math.max(S.cby||0,t);S.gmu=t;save()}}else if(S.gmu){if(S.cby===S.gmu)S.cby=0;delete S.gmu;save()}}catch(e){}}
 function kicked(){if(G.me&&G.me.role==='owner')return;stopPlay();var o=cover('gkick','<div style="font-size:44px">&#128098;</div><h2 style="margin:6px 0">You were kicked</h2><p>A Gauntlet staff member kicked you from the game.</p><button id="gkok" style="font:bold 16px system-ui;padding:8px 18px;border-radius:12px;border:0;background:#ffd54a;cursor:pointer">OK</button>');o.querySelector('#gkok').onclick=function(){location.reload()}}
-function staffBtn(){var b=document.getElementById('gstb');var r=G.me&&G.me.role;if(!r){if(b)b.remove();return}if(!b){b=el('<button id="gstb" title="Staff" style="position:fixed;left:8px;bottom:8px;z-index:30;font:bold 13px system-ui;padding:5px 10px;border-radius:10px;border:2px solid #ffd54a;background:#1d2246;color:#ffd54a;cursor:pointer;opacity:.85">&#128737; Staff</button>');b.onclick=openStaff;document.body.appendChild(b)}}
-function openStaff(){var me=G.me;if(!me||!me.role)return;var p=me.perms||{};
+function staffBtn(){var b=document.getElementById('gstb');var r=G.me&&G.me.role;try{if(window.BetaButton)BetaButton.mount({me:G.me,base:''})}catch(e){}if(!r||(window.BetaButton&&!BetaButton.isStaff(r))){if(b)b.remove();return}if(!b){b=el('<button id="gstb" title="Staff" style="position:fixed;left:8px;bottom:8px;z-index:30;font:bold 13px system-ui;padding:5px 10px;border-radius:10px;border:2px solid #ffd54a;background:#1d2246;color:#ffd54a;cursor:pointer;opacity:.85">&#128737; Staff</button>');b.onclick=openStaff;document.body.appendChild(b)}}
+function openStaff(){var me=G.me;if(!me||!me.role)return;if(window.StaffPanel){try{StaffPanel.open({sb:G.sb,me:me,game:'gauntlet',ownerPage:'owner.html',loadLevel:function(){try{openFiles(2)}catch(e){}},editLevels:function(){try{openFiles(3)}catch(e){}},kick:function(c){try{if(window.GHUB_KICK)return GHUB_KICK(c)}catch(e){}}});return}catch(e){}}var p=me.perms||{};
  var h='<h2 style="margin:0 0 4px">&#128737; Staff</h2><div style="margin-bottom:10px">You are <b>'+esc(NAMES[me.role]||me.role)+'</b> &middot; ID <b>'+esc(me.code)+'</b></div><div style="display:flex;flex-direction:column;gap:8px">';
  if(p.kick||p.ban||p.mute)h+='<button data-s="page">Open staff page (kick'+(p.ban?', ban, mute':'')+(p.roles?', roles':'')+')</button>';
  if(p.levels_make)h+='<button data-s="make">Level maker (all levels)</button>';
@@ -5623,9 +5825,17 @@ async function start(){
  try{G.sb=supabase.createClient(GURL,GKEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'gauntlet-auth'}});
   await GauntletSignIn.ready(G.sb,'gauntlet');
   await hello();live();setInterval(function(){hello().catch(function(){})},60000);
+  try{var rset=window.renderSet;if(typeof rset=='function'&&!rset.__g){renderSet=function(){var r=rset.apply(this,arguments);try{var b=document.getElementById('sadm');if(b&&!(G.me&&G.me.perms&&G.me.perms.admin_panel))b.remove()}catch(e){}return r};renderSet.__g=1}}catch(e){}
   try{var rm=window.renderMenu;if(typeof rm=='function'&&!rm.__g){renderMenu=function(){var r=rm.apply(this,arguments);idLine();return r};renderMenu.__g=1}}catch(e){}
  }catch(e){try{console.warn('Gauntlet staff system offline',e)}catch(_){}}}
 var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';sc.async=true;sc.onload=start;document.head.appendChild(sc);
 })();
 </script>
+<script>window.MATCH_SERVER_URL='';window.AIRSOFT_URL='airsoft/?play=online'</script>
+<script src="match-client.js"></script>
+<script src="mod-notice.js"></script>
+<script src="server-notice.js"></script>
+<script src="gauntlet-hub.js"></script>
+<script src="staff-panel.js"></script>
+<script src="beta-button.js"></script>
 </body></html>
