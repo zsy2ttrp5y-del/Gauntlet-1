@@ -66,7 +66,7 @@ function open(){var p=null;try{p=JSON.parse(localStorage.getItem(DK)||"null")}ca
 <div class="ov hide" id="ipad"><div class="box"><h2>📱 ArenaOS Booking</h2><div id="ibar" style="opacity:.7;font-size:12px;margin-bottom:8px"></div><div>Mode</div><div id="modes"></div><div>Start</div><div id="slots"></div>
 <button class="go" id="book">Book game</button><button id="xi">Close</button><div id="q" style="margin-top:8px;opacity:.85"></div></div></div>
 <div class="ov hide" id="stm"><div class="box"><h2>🔑 Machine Menu</h2><div id="sb2"></div><button id="xm">Close</button></div></div><div class="ov hide" id="term"><div class="box"><h2>🖥 Data Center Terminal</h2><div id="tb"></div><button id="xt">Close</button></div></div><div class="ov hide" id="shop"><div class="box"><h2>🛒 Pro Shop</h2><div id="cash"></div><div id="gl"></div><button id="xs">Close</button></div></div><div class="ov hide" id="chat"><div class="box" style="position:relative"><button id="cx" style="position:absolute;top:6px;right:8px;padding:2px 10px">✕ Exit</button><b id="cn"></b> <small id="ccr" style="opacity:.7"></small><div id="cl"></div><input id="ci" placeholder="Say something, press Enter (Esc to leave)" autocomplete="off"></div></div>
-<script>window.__errs=[];addEventListener("keydown",function(e){var tg=e.target&&e.target.tagName,typing=tg=="INPUT"||tg=="TEXTAREA";if(((e.code=="F9"||e.key=="F9")||(e.code=="KeyO"&&!typing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey))&&window.__v99){e.preventDefault();e.stopImmediatePropagation();window.__v99.toggle()}},true);addEventListener("keydown",function(e){if((e.code=="KeyV"||e.code=="ArrowLeft"||e.code=="ArrowRight"||e.code=="Escape")&&window.__spec)window.__spec.key(e)},true);(function(){const push=m=>{try{window.__errs.push(new Date().toTimeString().slice(0,8)+" "+String(m).slice(0,240));if(window.__errs.length>40)window.__errs.shift()}catch(e){}};addEventListener("error",e=>push((e.message||"error")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||0)));addEventListener("unhandledrejection",e=>push("promise: "+(e.reason&&e.reason.message||e.reason)));const ce=console.error;console.error=function(){push([].slice.call(arguments).map(a=>a&&a.message||String(a)).join(" "));return ce.apply(console,arguments)}})()</script>
+<script>window.__errs=[];addEventListener("keydown",function(e){var tg=e.target&&e.target.tagName,typing=tg=="INPUT"||tg=="TEXTAREA"||tg=="SELECT";if(((e.code=="F9"||e.key=="F9")||(e.code=="KeyO"&&!typing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey))&&window.__v99){e.preventDefault();e.stopImmediatePropagation();window.__v99.toggle()}},true);addEventListener("keydown",function(e){if((e.code=="KeyV"||e.code=="ArrowLeft"||e.code=="ArrowRight"||e.code=="Escape")&&window.__spec)window.__spec.key(e)},true);(function(){const push=m=>{try{window.__errs.push(new Date().toTimeString().slice(0,8)+" "+String(m).slice(0,240));if(window.__errs.length>40)window.__errs.shift()}catch(e){}};addEventListener("error",e=>push((e.message||"error")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||0)));addEventListener("unhandledrejection",e=>push("promise: "+(e.reason&&e.reason.message||e.reason)));const ce=console.error;console.error=function(){push([].slice.call(arguments).map(a=>a&&a.message||String(a)).join(" "));return ce.apply(console,arguments)}})()</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const T=THREE,$=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -4740,7 +4740,7 @@ function draw(){const L=people(),pl_=qq('rpp_l');pl_.innerHTML='';
  const c=qq('rpp_c');c.innerHTML='';CATS.forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;if(why===k)b.className='on';b.onclick=()=>{why=why===k?null:k;draw()};c.appendChild(b)});
  qq('rpp_s').disabled=busy||!who||!why}
 function msg(t,ok){const m=qq('rpp_m');m.textContent=t||'';m.style.color=ok?'#11713a':'#a3261b'}
-function rpOpen(){try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}try{ui=true}catch(e){}msg('');draw();ov.classList.add('on')}
+function rpOpen(){if(window.ASTAFF&&ASTAFF.me&&ASTAFF.openReport)return ASTAFF.openReport();try{document.exitPointerLock&&document.exitPointerLock()}catch(e){}try{ui=true}catch(e){}msg('');draw();ov.classList.add('on')}
 function rpClose(){ov.classList.remove('on');try{ui=false}catch(e){}}
 qq('rpp_x').onclick=rpClose;ov.addEventListener('mousedown',e=>{e.stopPropagation();if(e.target===ov)rpClose()});
 ov.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Escape')rpClose()});ov.addEventListener('keyup',e=>e.stopPropagation());
@@ -4753,7 +4753,7 @@ qq('rpp_s').onclick=async()=>{if(busy||!who||!why)return;const sb=(window.__airs
  busy=false;draw()};
 setInterval(()=>{if(ov.classList.contains('on')&&!busy)draw()},2000);
 window.__reportPlayer=rpOpen;
-addEventListener('keydown',e=>{if(e.code==='Escape'&&ov.classList.contains('on')){rpClose();e.preventDefault();e.stopImmediatePropagation();return}if(/INPUT|TEXTAREA/.test((e.target||{}).tagName))return;if(e.code==='KeyO'||e.code==='F9'){if(ov.classList.contains('on'))rpClose();else rpOpen();e.preventDefault();e.stopImmediatePropagation()}},true);
+addEventListener('keydown',e=>{if(e.code==='Escape'&&ov.classList.contains('on')){rpClose();e.preventDefault();e.stopImmediatePropagation();return}if(/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName))return;if(e.code==='KeyO'||e.code==='F9'){if(ov.classList.contains('on'))rpClose();else rpOpen();e.preventDefault();e.stopImmediatePropagation()}},true);
 console.log('v116 report a player + smoother frames ready');
 }catch(err){console.error('v116 failed',err)}})();
 
@@ -5322,16 +5322,37 @@ async function setUntil(c,u,body){var r=await A.sb.rpc('owner_set_ban_until',{p_
 async function server(g,v,body){var r=await A.sb.rpc('owner_server',{p_game:g,p_action:v});if(r.error)return msg(errText(r.error));send('server').catch(function(){});
  msg({shutdown:SN[g]+' is shut down.',restart:SN[g]+' is restarting.',lock:SN[g]+' is locked.',unlock:SN[g]+' is unlocked.',nuke:'Nuked. Every server is shut down and locked. Unlock them here when you are ready.'}[v],true);drawOwner(body)}
 
-// ---------- report (everyone) ----------
-var rpick=null;
-function openReport(){if(!A.me)return;rpick=null;var o=modal('<h2>&#9873; Report a player</h2><div class="ak-sub">Your report goes straight to the owner. Only the owner can read it.</div><div id="akrl"></div><div style="display:flex;gap:6px;margin-top:8px"><input id="akrid" placeholder="Or type their player ID" maxlength="6" style="text-transform:uppercase"></div><label class="ak-lab">What happened?</label><input id="akrw" maxlength="300" placeholder="Tell the owner what they did"><button class="go" data-send style="width:100%;margin-top:12px">Send report</button><div class="ak-msg"></div><div style="margin-top:10px;text-align:right"><button data-x>Close</button></div>');o.dataset.k='rep';
- o.querySelector('[data-x]').onclick=shut;o.querySelector('[data-send]').onclick=sendReport;drawReport()}
-function drawReport(){if(!open)return;var l=open.querySelector('#akrl'),list=people().filter(function(x){return x.code!==A.me.code});
- l.innerHTML=list.length?'<div class="ak-hint" style="margin-bottom:4px">Tap who you want to report:</div>'+list.map(function(x){return '<div class="ak-row'+(rpick===x.code?' sel':'')+'" data-p="'+esc(x.code)+'"><span class="ak-code">'+esc(x.code)+'</span></div>'}).join(''):'';
- [].forEach.call(l.querySelectorAll('[data-p]'),function(r){r.onclick=function(){rpick=r.dataset.p;open.querySelector('#akrid').value='';drawReport()}})}
+// ---------- report menu: everyone can pick a player and report them; staff who pick a player get Gauntlet's mod menu ----------
+var rpick=null,rcat=null,rtimer=null;
+var RCATS=[['cheating','Cheating'],['bad_voice_chat','Bad voice chat'],['harassment','Bullying'],['hate','Hate speech'],['bad_name','Bad name'],['spamming','Spamming'],['other','Something else']];
+function canMod(){var m=A.me,p=(m&&m.perms)||{};return !!(m&&m.role&&m.role!=='beta_tester'&&(p.kick||p.mute||p.ban)&&window.StaffPanel)}
+// People you can pick: this match first, then everyone else in Airsoft right now. Never yourself.
+function around(){var seen={},out=[];if(A.me)seen[A.me.code]=1;
+ try{var O=window.__airsoftOnline;if(O&&O.online)O.players().forEach(function(x){if(x.code&&!seen[x.code]){seen[x.code]=1;out.push({code:x.code,name:x.name||'',where:'in this match'})}})}catch(e){}
+ people().forEach(function(x){if(!seen[x.code]){seen[x.code]=1;out.push({code:x.code,name:'',where:'in Airsoft now',role:x.role})}});return out}
+function bots(){try{return P.filter(function(n){return n.role==='play'&&n.st!=='out'&&n.name}).slice(0,8).map(function(n){return {code:'bot-'+P.indexOf(n),name:n.name,bot:true}})}catch(e){return []}}
+function report(code,cat,note){return A.sb.rpc('report_player_pick',{p_game:'airsoft',p_code:code,p_category:cat,p_note:note||null})}
+function openMod(){shut();StaffPanel.open({sb:A.sb,me:A.me,game:'airsoft',skin:'airsoft',ownerPage:'../owner.html',online:around,practice:bots,live:send,report:report,
+ kick:function(c){try{if(window.MATCH&&MATCH.room)MATCH.kick(c)}catch(e){}},
+ loadLevel:function(){openStaff('levels')},loadHint:'Pick a level a level editor saved. It changes the field on your screen.',
+ editLevels:window.DEV&&DEV._edit?function(){try{DEV._edit.open()}catch(e){}}:null,
+ onOpen:function(){setUI(true)},onClose:function(){setUI(false)}})}
+function openReport(){if(!A.me)return;
+ if(document.getElementById('gsp'))return StaffPanel.close();if(open&&open.dataset.k==='rep')return shut();   // O again closes it
+ if(canMod())return openMod();
+ rpick=null;rcat=null;var o=modal('<h2>&#9873; Report a player</h2><div class="ak-sub">Pick who it is and what they did. The owner and moderators read every report.</div><div id="akrl"></div><label class="ak-lab" for="akrid">Not in the list? Type their player ID</label><input id="akrid" placeholder="Like AB12CD" maxlength="6" autocomplete="off" style="text-transform:uppercase"><div class="ak-lab">What did they do?</div><div class="ak-acts" id="akrc">'+RCATS.map(function(c){return '<button data-c="'+c[0]+'" aria-pressed="false" style="flex:0 1 auto;margin:0">'+c[1]+'</button>'}).join('')+'</div><label class="ak-lab" for="akrw">Anything else? (optional)</label><input id="akrw" maxlength="200" placeholder="Like: kept shooting after being hit"><button class="go" data-send style="width:100%;margin:12px 0 0">Send report</button><div class="ak-msg" role="status"></div><div style="margin-top:6px;text-align:right"><button data-x>Close</button></div>');o.dataset.k='rep';
+ o.querySelector('[data-x]').onclick=shut;o.querySelector('[data-send]').onclick=sendReport;
+ o.querySelector('#akrid').oninput=function(){if(this.value.trim()&&rpick){rpick=null;drawReport()}};
+ [].forEach.call(o.querySelectorAll('[data-c]'),function(b){b.onclick=function(){rcat=b.dataset.c;[].forEach.call(o.querySelectorAll('[data-c]'),function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))})}});
+ clearInterval(rtimer);rtimer=setInterval(function(){if(open===o)drawReport();else clearInterval(rtimer)},3000);drawReport()}
+A.openReport=openReport;
+function drawReport(){if(!open||open.dataset.k!=='rep')return;var l=open.querySelector('#akrl'),list=around();
+ var h=list.length?'<div class="ak-hint" style="margin-bottom:4px">Tap who you want to report:</div><div style="max-height:200px;overflow:auto;padding:0 3px">'+list.map(function(x){return '<div class="ak-row'+(rpick===x.code?' sel':'')+'" role="button" tabindex="0" aria-pressed="'+(rpick===x.code)+'" data-p="'+esc(x.code)+'"><span>'+(x.name?'<b>'+esc(x.name)+'</b> ':'')+'<span class="ak-code">'+esc(x.code)+'</span></span><span class="ak-hint">'+esc(x.where)+'</span></div>'}).join('')+'</div>':'<div class="ak-hint">Nobody else is in Airsoft right now. You can still type a player ID.</div>';
+ if(l.__h===h)return;l.__h=h;l.innerHTML=h;
+ [].forEach.call(l.querySelectorAll('[data-p]'),function(r){r.onclick=function(){rpick=r.dataset.p;open.querySelector('#akrid').value='';msg('');drawReport()};r.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();r.onclick()}}})}
 async function sendReport(){var c=(open.querySelector('#akrid').value.trim().toUpperCase())||rpick,w=open.querySelector('#akrw').value.trim();
- if(!c)return msg('Pick a player or type their ID.');if(!w)return msg('Say what happened.');var b=open.querySelector('[data-send]');b.disabled=true;
- var r=await A.sb.rpc('report_player',{p_game:'airsoft',p_code:c,p_reason:w});b.disabled=false;if(r.error)return msg(errText(r.error));msg('Sent. Thanks for telling the owner.',true);open.querySelector('#akrw').value=''}
+ if(!c)return msg('Pick a player or type their ID.');if(!rcat)return msg('Pick what they did.');var o=open,b=o.querySelector('[data-send]');b.disabled=true;
+ var r;try{r=await report(c,rcat,w)}catch(e){r={error:e}}b.disabled=false;if(open!==o)return;if(r.error)return msg(errText(r.error));msg('Sent. Thanks for telling us.',true);o.querySelector('#akrw').value='';o.querySelector('#akrid').value='';rpick=null;drawReport()}
 
 // ---------- start ----------
 async function start(){try{
@@ -5362,6 +5383,7 @@ var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@su
 })();
 </script>
 <script src="../beta-button.js"></script>
+<script src="../staff-panel.js"></script>
 <script>
 /* Settings: small "Staff" and "Try new things" buttons (Dec 23, 2026, owner's ask: small, in Settings).
    Staff shows only for staff roles; Try new things only for beta testers and the owner. The owner-only Admin row stays as it was. */

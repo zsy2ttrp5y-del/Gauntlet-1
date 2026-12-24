@@ -10,7 +10,13 @@
        online: () => [{ code, name }],        // optional: players in this match, shown first
        kick: async code => {},                // optional: also kick on the match server (mc.kick)
        loadLevel: () => {}, editLevels: () => {},   // optional: open the game's level loader / editor
-       ownerPage: 'owner.html'                // owner only: link to the owner page
+       ownerPage: 'owner.html',               // owner only: link to the owner page
+       // Airsoft's report menu also passes these (all optional; Gauntlet passes none of them):
+       skin: 'airsoft',                       // Airsoft's dark and orange look
+       live: async (type, code) => 'ok',      // send a live 'kick' or 'check' on the game's own channel
+       report: async (code, category, note) => ({ error }),   // adds a Report button
+       practice: () => [{ code, name, bot: true }],           // computer players to try the buttons on; nothing is ever sent
+       loadHint: '', onOpen: () => {}, onClose: () => {}
      });
    Database: works with what is live now (staff_players, staff_ban, staff_mute, staff_unban, staff_unmute,
    staff_reports, staff_report_done). Uses staff_ban_proof (v9 draft) when proof is given and can_kick (v16 draft)
@@ -55,6 +61,19 @@
     '#gsp .mono{font:700 15px ui-monospace,Consolas,monospace}#gsp .msg{min-height:20px;font-weight:700;margin-top:8px}#gsp .ok{color:#1f8a3a}#gsp .bad{color:#c23b3b}' +
     '#gsp .confirm{border:2px solid #c23b3b;border-radius:12px;padding:12px;margin-top:10px;background:#fff}#gsp ul{margin:6px 0;padding-left:20px}#gsp li{margin:4px 0}';
 
+
+  // Airsoft look (skin: 'airsoft'): the dark box and orange edges of Airsoft's own menus. Gauntlet doesn't pass a skin, so it looks as before.
+  var AIR = '#gsp.air{font-size:14px}#gsp.air .box{background:rgba(12,16,22,.97);color:#eef2f6;border:2px solid #ff6a1a;border-radius:16px;box-shadow:0 0 34px rgba(255,106,26,.16);max-width:none;width:min(94vw,480px);max-height:90vh}' +
+    '#gsp.air h2{font-size:19px;color:#ff9a5a}#gsp.air .who{opacity:.75;font-size:12px}' +
+    '#gsp.air button{margin:0;min-height:38px;background:#222a35;color:#eef2f6;border:1px solid rgba(255,255,255,.2);border-radius:9px;font:600 14px system-ui,sans-serif}' +
+    '#gsp.air button.on,#gsp.air button.go{background:#ff6a1a;border-color:#ff6a1a;color:#111}#gsp.air button.red{background:#c0392b;border-color:#c0392b;color:#fff}' +
+    '#gsp.air button:focus-visible,#gsp.air input:focus-visible,#gsp.air select:focus-visible{outline:2px solid #ffb27d;outline-offset:2px}' +
+    '#gsp.air .back{min-height:0;border-radius:50%}' +
+    '#gsp.air input,#gsp.air select{background:#0b0e12;color:#eef2f6;border:1px solid rgba(255,255,255,.2);border-radius:9px;font-size:16px}' +
+    '#gsp.air .row{background:#161c26;border:0;margin:5px 0}#gsp.air .row[data-row]{cursor:pointer}#gsp.air .row[data-row]:hover{outline:2px solid #ff6a1a}' +
+    '#gsp.air .confirm{background:#1c1518;border:2px solid #c0392b}#gsp.air .ok{color:#4cd98a}#gsp.air .bad{color:#ff7b7b}' +
+    '#gsp.air .prac{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#gsp.air .prac button{min-height:34px;padding:6px 10px}';
+
   var ctx, el, tab, pick, sub, msg, history;
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function $(s) { return el.querySelector(s); }
@@ -80,13 +99,17 @@
   function open(o) {
     ctx = o || {}; if (!ctx.me || !ctx.me.role || ctx.me.role === 'beta_tester' || !ctx.sb) return; // beta testers are not staff
     if (!document.getElementById('gsp-css')) { var s = document.createElement('style'); s.id = 'gsp-css'; s.textContent = CSS; document.head.appendChild(s); }
-    close(); el = document.createElement('div'); el.id = 'gsp'; document.body.appendChild(el);
-    tab = tabs()[0][0]; pick = null; sub = null; msg = null; history = [];
+    if (ctx.skin === 'airsoft' && !document.getElementById('gsp-air-css')) { var s2 = document.createElement('style'); s2.id = 'gsp-air-css'; s2.textContent = AIR; document.head.appendChild(s2); }
+    close(); el = document.createElement('div'); el.id = 'gsp'; if (ctx.skin === 'airsoft') el.className = 'air'; el.__onClose = ctx.onClose; document.body.appendChild(el);
+    // A 3D game sits behind this one: typing and clicking in the menu must not walk or shoot.
+    if (ctx.skin) ['keydown', 'keyup', 'mousedown', 'touchstart'].forEach(function (n) { el.addEventListener(n, function (e) { e.stopPropagation(); }); });
+    if (ctx.onOpen) ctx.onOpen();
+    tab = tabs()[0][0]; pick = null; botPick = null; list = []; reports = null; sub = null; msg = null; history = [];
     el.addEventListener('click', onClick); el.addEventListener('change', onChange);
     document.addEventListener('keydown', onKey, true);
     draw(); if (tab === 'player') loadPlayers('');
   }
-  function close() { var x = document.getElementById('gsp'); if (x) x.remove(); document.removeEventListener('keydown', onKey, true); el = null; }
+  function close() { var x = document.getElementById('gsp'); if (x) x.remove(); document.removeEventListener('keydown', onKey, true); el = null; if (x && x.__onClose) x.__onClose(); }
   function onKey(e) { if (e.key === 'Escape' && el) { e.stopPropagation(); back(); } }
   // Back arrow: confirm box -> form, form -> buttons, then the tab you were on, then back to the game.
   function back() {
@@ -103,9 +126,9 @@
     var r = await ctx.sb.rpc('staff_players', { p_search: q || null });
     var db = (r && r.data) || [], seen = {};
     list = [];
-    on.forEach(function (p) { var d = db.filter(function (x) { return x.code === p.code; })[0] || {}; seen[p.code] = 1; list.push({ code: p.code, name: p.name || '', online: true, role: d.role, banned: d.banned, muted: d.muted }); });
+    on.forEach(function (p) { var d = db.filter(function (x) { return x.code === p.code; })[0] || {}; seen[p.code] = 1; list.push({ code: p.code, name: p.name || '', online: true, where: p.where, role: d.role || p.role, banned: d.banned, muted: d.muted }); });
     db.forEach(function (x) { if (!seen[x.code]) list.push({ code: x.code, name: '', online: false, role: x.role, banned: x.banned, muted: x.muted }); });
-    if (q) list = list.filter(function (x) { return x.code.indexOf(q.toUpperCase()) === 0; });
+    if (q) list = list.filter(function (x) { return x.code.indexOf(q.toUpperCase()) === 0 || (ctx.skin && x.name && x.name.toUpperCase().indexOf(q.toUpperCase()) >= 0); });
     if (el) draw();
   }
   async function loadReports() {
@@ -114,7 +137,10 @@
     if (r.error) msg = { t: err(r.error), good: false };
     if (el) draw();
   }
-  function target() { return list.filter(function (x) { return x.code === pick; })[0] || { code: pick }; }
+  function practice() { try { return (ctx.practice && ctx.practice()) || []; } catch (e) { return []; } }
+  var botPick = null;   // kept from the tap, so the practice pick stays the same while the form is open
+  function target() { if (botPick && botPick.code === pick) return botPick; return list.filter(function (x) { return x.code === pick; })[0] || { code: pick }; }
+  function nm(t) { return t.bot ? t.name : t.code; }
   // Same rule as the match server and database draft v16.
   function kickBlock(t) {
     if (t.code === ctx.me.code) return 'You can\u2019t do this to yourself.';
@@ -152,18 +178,21 @@
       h += '<label for="gsp-q">Find a player</label><input id="gsp-q" placeholder="Type a player ID, like AB12CD" maxlength="6" autocomplete="off" style="text-transform:uppercase">' +
         '<p class="hint">Players in this match are listed first. Tap one to see what you can do.</p>';
       h += list.length ? list.slice(0, 30).map(function (x) {
-        return '<div class="row"><span><span class="mono">' + esc(x.code) + '</span> ' + esc(x.name) + (x.role ? ' &middot; ' + esc(ROLE[x.role] || x.role) : '') +
-          (x.online ? ' &middot; in this match' : '') + (x.banned ? ' &middot; banned' : '') + (x.muted ? ' &middot; muted' : '') + '</span><button data-pick="' + esc(x.code) + '">Choose</button></div>';
+        return '<div class="row"' + (ctx.skin ? ' data-row="' + esc(x.code) + '"' : '') + '><span><span class="mono">' + esc(x.code) + '</span> ' + esc(x.name) + (x.role ? ' &middot; ' + esc(ROLE[x.role] || x.role) : '') +
+          (x.online ? ' &middot; ' + esc(x.where || 'in this match') : '') + (x.banned ? ' &middot; banned' : '') + (x.muted ? ' &middot; muted' : '') + '</span><button data-pick="' + esc(x.code) + '">Choose</button></div>';
       }).join('') : '<p class="hint">No players found yet.</p>';
+      var bots = practice().slice(0, 8);
+      if (bots.length) h += '<label>Practice on a computer player</label><p class="hint">Same menu, but nothing is sent or saved.</p><div class="prac">' + bots.map(function (x) { return '<button data-bot="' + esc(x.code) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
       return h;
     }
     var t = target();
-    h += '<div class="row" style="background:transparent"><span>Player <span class="mono">' + esc(t.code) + '</span> ' + esc(t.name || '') + (t.role ? ' &middot; ' + esc(ROLE[t.role]) : '') +
+    h += '<div class="row" style="background:transparent"><span>' + (t.bot ? 'Practice on <b>' + esc(t.name) + '</b> &middot; computer player' : 'Player <span class="mono">' + esc(t.code) + '</span> ' + esc(t.name || '')) + (t.role ? ' &middot; ' + esc(ROLE[t.role]) : '') +
       (t.banned ? ' &middot; banned' : '') + (t.muted ? ' &middot; muted' : '') + '</span><button data-unpick>Pick someone else</button></div>';
     if (sub) return h + formView(t);
-    if (p.kick) h += btn('kick', 'Kick ' + esc(t.code), HINT.kick, '', kickBlock(t));
-    if (p.mute) h += t.muted ? btn('unmute', 'Unmute ' + esc(t.code), HINT.unmute, '', rankBlock(t)) : btn('mute', 'Mute ' + esc(t.code), HINT.mute, '', rankBlock(t));
-    if (p.ban) h += t.banned ? btn('unban', 'Unban ' + esc(t.code), HINT.unban, '', rankBlock(t)) : btn('ban', 'Ban ' + esc(t.code), HINT.ban, 'red', rankBlock(t));
+    if (p.kick) h += btn('kick', 'Kick ' + esc(nm(t)), HINT.kick, '', kickBlock(t));
+    if (p.mute) h += t.muted ? btn('unmute', 'Unmute ' + esc(t.code), HINT.unmute, '', rankBlock(t)) : btn('mute', 'Mute ' + esc(nm(t)), HINT.mute, '', rankBlock(t));
+    if (p.ban) h += t.banned ? btn('unban', 'Unban ' + esc(t.code), HINT.unban, '', rankBlock(t)) : btn('ban', 'Ban ' + esc(nm(t)), HINT.ban, 'red', rankBlock(t));
+    if (ctx.report) h += btn('report', 'Report ' + esc(nm(t)), 'Sends a report to the owner and moderators. It doesn\u2019t kick or ban them.', '', t.code === ctx.me.code ? 'You can\u2019t report yourself.' : '');
     return h;
   }
   function formView(t) {
@@ -179,14 +208,16 @@
         return h;
       }
       var lenName = L.filter(function (x) { return String(x[0]) === String(sub.len); })[0][1];
-      return '<div class="confirm"><b>' + (a === 'ban' ? 'Ban ' : 'Mute ') + esc(t.code) + ' for ' + esc(lenName.toLowerCase()) + '?</b>' +
+      return '<div class="confirm"><b>' + (a === 'ban' ? 'Ban ' : 'Mute ') + esc(nm(t)) + ' for ' + esc(lenName.toLowerCase()) + '?</b>' +
         '<ul><li>' + (a === 'ban' ? 'They can\u2019t play Gauntlet or Airsoft ' : 'They can\u2019t use voice chat in either game ') + esc(untilText(+sub.len)) + '.</li>' +
         '<li>Reason saved: ' + esc(catName(sub.cat)) + (sub.what ? ': ' + esc(sub.what) : '') + '.</li>' +
         (a === 'ban' ? '<li>' + (sub.proof ? 'Proof saved: ' + esc(sub.proof) : 'No proof added.') + '</li>' : '') +
         '<li>The owner can see who did this.</li></ul>' +
-        '<div class="act"><button class="red" data-do>Yes, ' + a + ' ' + esc(t.code) + '</button><button data-cancel>Cancel</button></div></div>';
+        '<div class="act"><button class="red" data-do>Yes, ' + a + ' ' + esc(nm(t)) + '</button><button data-cancel>Cancel</button></div></div>';
     }
-    if (a === 'kick') return '<div class="confirm"><b>Kick ' + esc(t.code) + '?</b><ul><li>' + HINT.kick + '</li></ul><div class="act"><button class="red" data-do>Yes, kick ' + esc(t.code) + '</button><button data-cancel>Cancel</button></div></div>';
+    if (a === 'report') return '<label for="gsp-cat">1. What for?</label><select id="gsp-cat"><option value="">Pick one</option>' + CATS.map(function (c) { return '<option value="' + c[0] + '"' + (sub.cat === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select>' +
+      '<label for="gsp-what">2. What happened?</label><input id="gsp-what" maxlength="200" placeholder="A few words, like: kept shooting after being hit" value="' + esc(sub.what || '') + '"><div class="act"><button class="go" data-send>Send report</button></div>';
+    if (a === 'kick') return '<div class="confirm"><b>Kick ' + esc(nm(t)) + '?</b><ul><li>' + HINT.kick + '</li></ul><div class="act"><button class="red" data-do>Yes, kick ' + esc(nm(t)) + '</button><button data-cancel>Cancel</button></div></div>';
     return '';
   }
   function catName(c) { var x = CATS.filter(function (k) { return k[0] === c; })[0]; return x ? x[1] : c; }
@@ -203,7 +234,7 @@
   function levelsView() {
     var p = perms(), h = '';
     if (p.levels_make && ctx.editLevels) h += btn('edit', 'Open the level editor', 'Build and test on your own server. Nothing changes on other servers.');
-    if (p.levels_load && ctx.loadLevel) h += btn('load', 'Load a saved level', 'Pick a level a level editor saved for events. It plays in this match only.');
+    if (p.levels_load && ctx.loadLevel) h += btn('load', 'Load a saved level', ctx.loadHint || 'Pick a level a level editor saved for events. It plays in this match only.');
     return h;
   }
   function helpView() {
@@ -225,7 +256,10 @@
     if (sub && e.target.id === 'gsp-proof') sub.proof = e.target.value;
   });
   async function onClick(e) {
-    var b = e.target.closest && e.target.closest('button'); if (!b || b.disabled) return;
+    var b = e.target.closest && e.target.closest('button'), rw = !b && e.target.closest && e.target.closest('[data-row]');
+    if (rw) { pick = rw.getAttribute('data-row'); botPick = null; sub = null; msg = null; return draw(); }   // tap anywhere on a player
+    if (!b || b.disabled) return;
+    if (b.dataset.bot) { botPick = practice().filter(function (x) { return x.code === b.dataset.bot; })[0] || null; pick = botPick && botPick.code; sub = null; msg = null; return draw(); }
     if (b.hasAttribute('data-back')) return back();
     if (b.hasAttribute('data-owner')) return void window.open(ctx.ownerPage, '_blank', 'noopener');
     if (b.dataset.tab) return go(b.dataset.tab);
@@ -234,13 +268,20 @@
     if (b.dataset.open) { history.push(tab); tab = 'player'; pick = b.dataset.open; sub = null; msg = null; await loadPlayers(''); if (!list.some(function (x) { return x.code === pick; })) list.push({ code: pick }); return draw(); }
     if (b.hasAttribute('data-cancel')) { sub = null; return draw(); }
     var a = b.dataset.a;
-    if (a === 'kick' || a === 'ban' || a === 'mute') { sub = { a: a }; msg = null; return draw(); }
+    if (a === 'kick' || a === 'ban' || a === 'mute' || a === 'report') { sub = { a: a }; msg = null; return draw(); }
     if (b.hasAttribute('data-next')) {
       if (!sub.cat) return say('Pick what it\u2019s for.');
       if (sub.len === undefined || sub.len === '') return say('Pick how long.');
       sub.ready = true; msg = null; return draw();
     }
-    if (b.hasAttribute('data-do')) return doIt();
+    if (b.hasAttribute('data-do')) { b.disabled = true; return doIt(); }   // one tap, one ban
+    if (b.hasAttribute('data-send')) {
+      if (!sub.cat) return say('Pick what it\u2019s for.');
+      var rt = target(); if (rt.bot) return practised(rt);
+      b.disabled = true; var rr = await ctx.report(rt.code, sub.cat, sub.what || null);
+      if (rr && rr.error) return say(err(rr.error));
+      sub = null; return say('Report sent. The owner and moderators can read it.', true);
+    }
     if (a === 'unban' || a === 'unmute') {
       var r = await ctx.sb.rpc(a === 'unban' ? 'staff_unban' : 'staff_unmute', { p_code: pick });
       if (r.error) return say(err(r.error));
@@ -254,17 +295,22 @@
       msg = { t: 'Report marked handled.', good: true }; return loadReports();
     }
   }
-  async function nudge(code) { try { var ch = ctx.sb.channel('games-live', { config: { private: true } }); ch.subscribe(); await ch.send({ type: 'broadcast', event: 'mod', payload: { type: 'check', code: code } }); } catch (e) {} }
+  function practised(t) { sub = null; say('Practice only. ' + t.name + ' is a computer player, so nothing was sent or saved.', true); }
+  async function nudge(code) { try { if (ctx.live) return void await ctx.live('check', code); var ch = ctx.sb.channel('games-live', { config: { private: true } }); ch.subscribe(); await ch.send({ type: 'broadcast', event: 'mod', payload: { type: 'check', code: code } }); } catch (e) {} }
   async function doIt() {
     var t = target(), a = sub.a, r;
+    if (t.bot) return practised(t);
     if (a === 'kick') {
       var block = kickBlock(t); if (block) { sub = null; return say(block); }
       var ck = await ctx.sb.rpc('can_kick', { p_code: t.code });        // database draft v16; skipped if not there yet
       if (!ck.error && ck.data === false) { sub = null; return say('You can\u2019t kick this player.'); }
       try {
         if (ctx.kick) await ctx.kick(t.code);
-        var ch = ctx.sb.channel('games-live', { config: { private: true } }); ch.subscribe();
-        await ch.send({ type: 'broadcast', event: 'mod', payload: { type: 'kick', code: t.code } });
+        if (ctx.live) { if (await ctx.live('kick', t.code) !== 'ok') throw new Error('Could not send the kick. Try again.'); }
+        else {
+          var ch = ctx.sb.channel('games-live', { config: { private: true } }); ch.subscribe();
+          await ch.send({ type: 'broadcast', event: 'mod', payload: { type: 'kick', code: t.code } });
+        }
       } catch (e) { sub = null; return say(err(e)); }
       sub = null; return say('Kicked ' + t.code + '. ' + HINT.kick, true);
     }
