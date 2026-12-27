@@ -4933,7 +4933,7 @@ frame();
 
   // Team pick: the bigger team is locked; with even teams both are open.
   function pickTeam(serverId, msg) {
-    var o = panel('<h2>Pick your team</h2><div class="ao-sub" id="aos">Checking the teams…</div>' +
+    var o = panel('<h2>Pick your team</h2><div class="ao-sub">All servers are down right now except for one test server. This test server will be up for 1 to 2 days, or more.</div><div class="ao-sub" id="aos">Checking the teams…</div>' +
       '<div class="ao-teams"><button id="aob" style="background:' + TEAM[0].css + '">Blue<small id="aobn"></small></button>' +
       '<button id="aor" style="background:' + TEAM[1].css + '">Red<small id="aorn"></small></button></div>' +
       '<div class="ao-hint">Teams stay even, so the bigger team is locked until the other one catches up.</div>' +
@@ -5025,7 +5025,8 @@ frame();
 
   // ---- Online button, and Airsoft multiplayer from the Gauntlet menu (?play=online) ----
   // Online lock (Dec 23, 2026): everyone can play offline; online is for staff only until the owner opens it.
-  function onlineOpen() { try { return !!(window.ASTAFF && ASTAFF.me && ASTAFF.me.role); } catch (e) { return false; } }
+  // Dec 27: also open to everyone signed in when the owner's switch (server_config.online_open) is on; game_hello says so in me.online.
+  function onlineOpen() { try { return !!(window.ASTAFF && ASTAFF.me && (ASTAFF.me.role || ASTAFF.me.online === true)); } catch (e) { return false; } }
   function noServers() {
     var o = panel('<h2>Play online</h2><div class="ao-sub">We can\u2019t find any GauntletNet servers right now.</div><div><button id="aoc">Close</button></div>');
     o.querySelector('#aoc').onclick = close;
