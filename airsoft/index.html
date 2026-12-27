@@ -4933,7 +4933,7 @@ frame();
 
   // Team pick: the bigger team is locked; with even teams both are open.
   function pickTeam(serverId, msg) {
-    var o = panel('<h2>Pick your team</h2><div class="ao-sub">All servers are down right now except for one test server. This test server will be up for 1 to 2 days, or more.</div><div class="ao-sub" id="aos">Checking the teams…</div>' +
+    var o = panel('<h2>Pick your team</h2><div class="ao-sub" id="aos">Checking the teams…</div>' +
       '<div class="ao-teams"><button id="aob" style="background:' + TEAM[0].css + '">Blue<small id="aobn"></small></button>' +
       '<button id="aor" style="background:' + TEAM[1].css + '">Red<small id="aorn"></small></button></div>' +
       '<div class="ao-hint">Teams stay even, so the bigger team is locked until the other one catches up.</div>' +
