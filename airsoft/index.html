@@ -5028,11 +5028,26 @@ frame();
   // Dec 27: also open to everyone signed in when the owner's switch (server_config.online_open) is on; game_hello says so in me.online.
   function onlineOpen() { try { return !!(window.ASTAFF && ASTAFF.me && (ASTAFF.me.role || ASTAFF.me.online === true)); } catch (e) { return false; } }
   function noServers() {
-    var o = panel('<h2>Play online</h2><div class="ao-sub">We can\u2019t find any GauntletNet servers right now.</div><div><button id="aoc">Close</button></div>');
+    var o = panel('<h2>Play online</h2><div class="ao-sub">' + (window.ASTAFF && ASTAFF.me ? 'The test server isn\u2019t open to everyone yet. Staff are testing it first.' : 'Sign in first to play online.') + '</div><div><button id="aoc">Close</button></div>');
     o.querySelector('#aoc').onclick = close;
   }
   var b = document.createElement('button'); b.className = 'ak-btn'; b.style.cssText = 'position:fixed;right:12px;bottom:146px;z-index:6'; b.innerHTML = '&#127760; Online';
   b.onclick = function () { if (!onlineOpen()) return noServers(); mc.room ? show() : pickTeam('auto'); }; document.body.appendChild(b);
+  // Dec 27: test server banner for everyone, with a big Join button (owner's ask on the call).
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '#ao-ban{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:7;width:min(560px,94vw);box-sizing:border-box;background:#14202b;color:#fff;border:3px solid #2fe07a;border-radius:16px;padding:12px 44px 12px 16px;font:600 15px system-ui,sans-serif;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.45)}' +
+      '#ao-ban b{display:block;font-size:18px;margin-bottom:4px}#ao-ban .t{opacity:.92;margin-bottom:10px}' +
+      '#ao-ban .go{display:block;width:100%;min-height:52px;border:0;border-radius:12px;background:#2fe07a;color:#08150d;font:800 19px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 #13813f;touch-action:manipulation}' +
+      '#ao-ban .x{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#cfd6df;font:700 20px system-ui;cursor:pointer;touch-action:manipulation}';
+    document.head.appendChild(st);
+    var ban = document.createElement('div'); ban.id = 'ao-ban';
+    ban.innerHTML = '<button class="x" aria-label="Hide">&times;</button><b>We\u2019re testing the servers</b><div class="t">All servers are down right now except for one test server. This test server will be up for 1 to 2 days, or more.</div><button class="go">Join the public server</button>';
+    ban.querySelector('.x').onclick = function (e) { e.stopPropagation(); ban.remove(); };
+    ban.querySelector('.go').onclick = function (e) { e.stopPropagation(); ban.remove(); b.onclick(); };
+    ['pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach(function (k) { ban.addEventListener(k, function (e) { e.stopPropagation(); }); });
+    document.body.appendChild(ban);
+  })();
   if (/[?&]play=online(&|$)/.test(location.search)) {
     var tries = 0;
     (function wait() {
