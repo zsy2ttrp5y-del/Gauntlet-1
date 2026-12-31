@@ -210,7 +210,7 @@ export function build(meshes = true) {
   ladder(-24.5, 3.38, 0, 7.6, 0); box('metal', [-24.5, 7.6, 2.2], [9, .1, 2.4], { c: [.4, .42, .42], climb: 1, t: .4 }); for (const x of [-28.9, -26.7, -22.3, -20.1]) box('metal', [x, 8.1, 1.05], [.05, 1, .05], { c: [.75, .6, .12], climb: 1 }); box('metal', [-24.5, 8.6, 1.05], [9, .05, .05], { c: [.75, .6, .12], climb: 1 }); for (const x of [-28.5, -20.5]) box('metal', [x, 7.2, 3.1], [.1, .9, .1], { r: [.8, 0, 0], c: DARK })
   crate(-27.9, 7.65, 2.6, .8, .2); barrel(-21, 2.7, [.62, .16, .1], 7.65)
   for (const [x, z] of [[-10, -1], [-16.5, -1], [-23, -1], [-29.5, -1]]) lamp(1, x, 7.4, z, 9.9, COOL, 20, 15); lamp(1, -17.6, 3.2, -3.4, 9.9, WARM, 4, 7); light(1, [-18.75, 1.42, -3.95], [.9, .85, .5], .25, 3)
-  sign('mines2', [-32.74, 3.75, -1], Math.PI / 2, 3.2, .8); sign('stencil', [-20, 6, -5.44], 0, 9, 2.2); sign('grind', [-16.85, .36, -4.285], 0, .9, .42); sign('range', [-10.3, 3.2, 3.44], Math.PI, 2.6, .5)
+  sign('mines2', [-32.74, 3.75, -1], Math.PI / 2, 3.2, .8); sign('stencil', [-20, 6, -5.44], 0, 9, 2.2); sign('grind', [-16.85, .36, -4.285], 0, .9, .42)
   // ===== mine =====
   area = 2; const rs = rng(77)
   if (meshes) { const NS = 340, NA = 60, T = TILE.rock
@@ -253,7 +253,6 @@ export function build(meshes = true) {
   index()
   // ore spots on the mine walls
   const ro = rng(4242); let tries = 0; while (ores.length < 170 && tries++ < 4000) { const s = 5 + ro() * 126, a = ro() * 3.6 - .23, x = MX - s, cy = mineY(s) + Math.max(.9, mineH(s) * .36), da = Math.cos(a), db = Math.sin(a), t = ray(x, cy, mineZ(s), 0, db, da, 14); if (t > 13) continue; const p = [x, cy + db * t, mineZ(s) + da * t]; if (dist(...p) < -.05 || hit) continue; const fy = mineY(s); if (p[1] > fy + 2.9 && ro() < .72) continue; if (p[1] < fy + .25) continue; if (ores.some(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < 1.15)) continue; const n = normal(...p, [0, 0, 0], .12); ores.push({ p, n, r: ro() * 6.28, k: .85 + ro() * .4 }) }
-  spots.dummies = [[-10.5, 0, -.4], [-13.4, 0, 1.4], ...[16, 30, 45, 58, 68, 74, 88, 101, 121].map((s, i) => { const p = mp(s, i % 2 ? .95 : -.95, 0); return p })]
   spots.spawn = [0, 1.55]
 }
 // Run a few builder calls and hand back just what they made (used for the gun, pickaxe and ore).
