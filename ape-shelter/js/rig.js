@@ -1,0 +1,31 @@
+// Skeleton shared by every character, and how it is posed from a head and two hands.
+export const J = { neck: [0, 1.3, .015], head: [0, 1.45, -.03], hips: [0, .8, .01], shL: [-.2, 1.2, .01], shR: [.2, 1.2, .01], elL: [-.33, .93, .03], elR: [.33, .93, .03], wrL: [-.43, .665, -.03], wrR: [.43, .665, -.03], haL: [-.475, .53, -.06], haR: [.475, .53, -.06], hpL: [-.085, .75, .01], hpR: [.085, .75, .01], knL: [-.12, .43, -.03], knR: [.12, .43, -.03], anL: [-.12, .085, .03], anR: [.12, .085, .03] }
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2])
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+// basis with y along d and z as close as possible to p: three columns
+const basis = (d, p) => { const y = norm(d); let x = cross(y, p); if (len(x) < 1e-4) x = cross(y, [.3, .9, .2]); x = norm(x); return [x, y, cross(x, y)] }
+const mulBT = (A, B) => { const m = []; for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m.push(A[0][r] * B[0][c] + A[1][r] * B[1][c] + A[2][r] * B[2][c]); return m } // A * B^T, column-major 3x3
+const put = (out, b, m, from, to) => { const o = b * 16; for (let c = 0; c < 3; c++) { for (let r = 0; r < 3; r++) out[o + c * 4 + r] = m[c * 3 + r]; out[o + c * 4 + 3] = 0 } for (let r = 0; r < 3; r++) out[o + 12 + r] = to[r] - (m[r] * from[0] + m[3 + r] * from[1] + m[6 + r] * from[2]); out[o + 15] = 1 }
+const LEN = (a, b) => len(sub(J[a], J[b]))
+const S = ['L', 'R'], F = [0, 0, -1]
+const BB = {}; for (const k of S) { const s = k == 'R' ? 1 : -1; BB['ua' + k] = basis(sub(J['el' + k], J['sh' + k]), [0, 0, 1]); BB['fa' + k] = basis(sub(J['wr' + k], J['el' + k]), [0, 0, 1]); BB['ha' + k] = basis(sub(J['ha' + k], J['wr' + k]), [-s, 0, .5]); BB['th' + k] = basis(sub(J['kn' + k], J['hp' + k]), F); BB['sn' + k] = basis(sub(J['an' + k], J['kn' + k]), F) }
+const ik = (a, t, l1, l2, pole) => { let d = sub(t, a), D = len(d); const mxl = (l1 + l2) * .999; let k = 1; if (D > mxl) { k = D / mxl; l1 *= k; l2 *= k } D = Math.max(D, Math.abs(l1 - l2) + .02); d = norm(d); const x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); let p = add(pole, d, -dot(pole, d)); p = norm(p); return add(add(a, d, x), p, h) }
+const rot = (q, v) => { const [x, y, z, w] = q, ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2]; return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x] }
+export { rot as qrot }
+// head p,q; hands {p: palm position, d: finger direction, n: palm normal}; st keeps smoothed body yaw and lean; floor: ground height under the player
+export function pose(out, h, L, R, st, dt = .016, floor = -99) {
+  const f = rot(h.q, F), up = rot(h.q, [0, 1, 0]); let fl = Math.hypot(f[0], f[2]); let yaw = fl > .25 ? Math.atan2(-f[0], -f[2]) : Math.atan2(-up[0] * Math.sign(-f[1]), -up[2] * Math.sign(-f[1]))
+  if (st.yaw === undefined) st.yaw = yaw; let dy = Math.atan2(Math.sin(yaw - st.yaw), Math.cos(yaw - st.yaw)); st.yaw += dy * Math.min(1, dt * (Math.abs(dy) > .9 ? 9 : 3.5)); const c = Math.cos(st.yaw), s = Math.sin(st.yaw), Y = v => [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]
+  const neck = add(h.p, rot(h.q, [0, -.15, .05])), room = floor > -50 ? h.p[1] - floor : 1.1, low = Math.max(0, Math.min(1, (1.35 - room) / .75)), lean = st.lean = (st.lean ?? .3) + ((.18 + low * .75) - (st.lean ?? .3)) * Math.min(1, dt * 6)
+  const down = Y([0, -Math.cos(lean), Math.sin(lean)]), hips = add(neck, down, .5), fw = Y(F), bk = Y([0, 0, 1]), sd = Y([1, 0, 0])
+  // head, chest, pelvis
+  const HB = [rot(h.q, [1, 0, 0]), up, rot(h.q, [0, 0, 1])], I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; put(out, 0, mulBT(HB, I), J.head, h.p)
+  const ub = add([0, 0, 0], down, -1), cb = [sd, ub, cross(sd, ub)]; put(out, 1, mulBT(cb, I), J.neck, neck); const pl = lean * .35, pb = [sd, Y([0, Math.cos(pl), -Math.sin(pl)]), Y([0, Math.sin(pl), Math.cos(pl)])]; put(out, 2, mulBT(pb, I), J.hips, hips)
+  const ch = v => { const q = sub(v, J.neck); return [0, 1, 2].map(i => neck[i] + cb[0][i] * q[0] + cb[1][i] * q[1] + cb[2][i] * q[2]) }, pv = v => { const q = sub(v, J.hips); return [0, 1, 2].map(i => hips[i] + pb[0][i] * q[0] + pb[1][i] * q[1] + pb[2][i] * q[2]) }
+  S.forEach((k, i) => { const H = i ? R : L, sg = i ? 1 : -1, b = 3 + i * 3, sh = ch(J['sh' + k]), wr = add(H.p, H.d, -.07), l1 = LEN('sh' + k, 'el' + k), l2 = LEN('el' + k, 'wr' + k), pole = norm(add(add(add([0, 0, 0], sd, sg * .8), [0, -1, 0], .55), bk, .55)), el = ik(sh, wr, l1, l2, pole), u = sub(el, sh), w = sub(wr, el)
+    put(out, b, mulBT(basis(u, bk), BB['ua' + k]), J['sh' + k], sh); put(out, b + 1, mulBT(basis(w, add(bk, H.n, .6)), BB['fa' + k]), J['el' + k], el); put(out, b + 2, mulBT(basis(H.d, H.n), BB['ha' + k]), J['wr' + k], wr)
+    const o = 9 + i * 3, hp = pv(J['hp' + k]), t = st['f' + k] || (st['f' + k] = [0, 0, 0]), air = hips[1] - floor > .85, home = air ? add(add(hp, [0, -.5, 0]), bk, .28) : add(add([hp[0], floor + .085, hp[2]], sd, sg * .08), fw, .02), far = len(sub(home, t))
+    if (far > 2) st['f' + k] = home; else if (air) st['f' + k] = add(t, sub(home, t), Math.min(1, dt * 9)); else { const g = 's' + k; if (far > .22 && !(st['s' + (i ? 'L' : 'R')] > 0)) st[g] = .16; if (st[g] > 0 || far > .45) { st[g] -= dt; st['f' + k] = add(t, sub(home, t), Math.min(1, dt * 16)); st['f' + k][1] = home[1] + Math.max(0, Math.sin(Math.max(0, st[g]) / .16 * 3.14)) * .07 } else st['f' + k][1] = home[1] }
+    const an = st['f' + k], kn = ik(hp, an, LEN('hp' + k, 'kn' + k), LEN('kn' + k, 'an' + k), norm(add(add([0, 0, 0], fw), sd, sg * .45))); put(out, o, mulBT(basis(sub(kn, hp), fw), BB['th' + k]), J['hp' + k], hp); put(out, o + 1, mulBT(basis(sub(an, kn), fw), BB['sn' + k]), J['kn' + k], kn); const ty = air ? .9 : 0, fb = [sd, Y([0, Math.cos(ty), Math.sin(ty)]), Y([0, -Math.sin(ty), Math.cos(ty)])]; put(out, o + 2, mulBT(fb, I), J['an' + k], an) })
+  return out
+}
