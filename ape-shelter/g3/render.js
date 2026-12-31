@@ -2,7 +2,7 @@
 // plus a head lamp and two quick flash lights that are worked out live.
 import * as THREE from 'three'
 export const V3 = THREE.Vector3
-const TL = new THREE.TextureLoader(), base = new URL('../', import.meta.url).href
+const TL = new THREE.TextureLoader(), base = new URL('./', import.meta.url).href
 export const G = { // shared by every material
   lampP: { value: new V3() }, lampD: { value: new V3(0, 0, -1) }, lampI: { value: 0 }, fp: { value: [new V3(), new V3()] }, fc: { value: [new V3(), new V3()] }, fogC: { value: new THREE.Color(.02, .02, .025) }, fogD: { value: .02 }, time: { value: 0 }
 }
