@@ -28,6 +28,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;font-size:1
 #fps{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));font-size:16px;opacity:.7;text-shadow:0 1px 4px #000}
 #noise{position:absolute;left:max(16px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 34px);display:flex;gap:10px;align-items:center;font-size:16px;text-shadow:0 1px 4px #000}#earb{width:120px;height:7px;background:#0009}#ear{height:100%;width:0;background:#8fd14f}
 #warn{position:fixed;inset:0;z-index:5;display:flex;overflow:auto;padding:24px;background:#0b0d0c;touch-action:pan-y}#warn[hidden]{display:none}#wbox{margin:auto;max-width:560px}#wbox h2{font-size:clamp(34px,7vw,54px);line-height:1;font-weight:800;margin:0 0 14px;color:var(--sun)}#wbox p{margin:0 0 12px;font-size:21px}#wbox .row{margin:22px 0 0}#wok{background:var(--sun);color:#1a1608}
+#board{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);background:#0a0c0bCC;padding:5px 20px;border-radius:4px;font-size:26px;font-weight:800;white-space:pre;color:var(--sun)}
 #dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #0008}
 #note{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:#0a0c0bCC;padding:7px 18px;border-radius:4px;text-align:center;max-width:88vw}
 #slots{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}#slots button[aria-pressed=true]{background:var(--sun);color:#1a1608}#slots button:disabled{opacity:.45}
@@ -48,7 +49,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;font-size:1
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="stats"><span><b id="coins">25</b> coins</span><span>Ore <b id="sack">0 / 0 / 0</b></span><span>Ammo <b id="ammo">12</b></span><div id="hpb"><div id="hp"></div></div></div>
-  <div id="noise"><span>Noise</span><div id="earb"><div id="ear"></div></div></div><div id="fps"></div><div id="dot"></div><div id="note" role="status" hidden></div>
+  <div id="board" role="status" hidden></div><div id="noise"><span>Noise</span><div id="earb"><div id="ear"></div></div></div><div id="fps"></div><div id="dot"></div><div id="note" role="status" hidden></div>
   <div id="paused" hidden>Click the game to look around again</div>
   <div id="typing" hidden>Typing on the computer. Use your letters, arrows, Enter and Backspace.<button id="done">Done</button></div>
   <div id="slots"><button id="s1">Blaster</button><button id="s2">Pickaxe</button><button id="s0">Hands</button></div>
@@ -68,7 +69,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;font-size:1
     <div class="row"><button id="play">Play</button><button id="vr" hidden>Enter VR</button><button id="gore">Goo: on</button><button id="scare">Monsters: on</button><button id="mic">Mic: off</button></div>
     <p id="micn">Turn the mic on and the monsters hear you talk. Only how loud you are is measured, on this device. Your voice is never recorded or sent.</p>
     <dl><dt>Move</dt><dd>W A S D or left thumb</dd><dt>Leap</dt><dd>Space, off floors and walls</dd><dt>Climb</dt><dd>Hold Shift by rock or ladders</dd><dt>Shoot, mine, press</dt><dd>Click, or Use</dd><dt>Swap</dt><dd>1 blaster, 2 pickaxe, 3 hands</dd><dt>Dynamite</dt><dd>F beside a box throws a stick</dd><dt>Sneak</dt><dd>Hold C to move quietly</dd><dt>Computer</dt><dd>Press E beside it to type</dd></dl>
-    <p id="ver">Version 5</p>
+    <p id="ver">Version 6</p>
     <p id="novr">VR needs a headset browser. In VR you push off with your hands and hold the grip to climb.</p>
   </div>
 </div></div>
@@ -76,7 +77,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;font-size:1
 const SALT = 'cf66620633f3e0becde0fd3eacdb8854', ROUNDS = 600000, WANT = 290, KEY = 'ape-shelter-open'
 const $ = q => document.querySelector(q), box = [...document.querySelectorAll('#boxes i')]; let code = '', busy = false
 const draw = () => box.forEach((b, i) => { b.textContent = i < code.length ? '\u2022' : ''; b.className = i === code.length ? 'on' : '' })
-const open = () => { removeEventListener('keydown', key); $('#gate').remove(); $('#menu').hidden = false; import('./g5/game.js').catch(() => { $('#load').textContent = 'The game could not load. Check the internet and reload the page.' }) }
+const open = () => { removeEventListener('keydown', key); $('#gate').remove(); $('#menu').hidden = false; import('./g6/game.js').catch(() => { $('#load').textContent = 'The game could not load. Check the internet and reload the page.' }) }
 async function check() { busy = true; $('#say').textContent = 'Checking...'; let ok = false
   try { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']), d = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(SALT.match(/../g), h => parseInt(h, 16)), iterations: ROUNDS }, k, 256)); ok = (d[0] << 2 | d[1] >> 6) === WANT } catch { code = ''; draw(); $('#say').textContent = 'This browser could not check the code. Try another one.'; busy = false; return }
   code = ''; if (ok) { try { localStorage.setItem(KEY, WANT) } catch { } return open() } draw(); $('#say').textContent = 'That code is not right. Try again.'; busy = false }

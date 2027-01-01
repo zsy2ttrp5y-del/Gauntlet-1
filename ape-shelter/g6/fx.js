@@ -7,7 +7,7 @@ import { play } from './audio.js'
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new V3(), P = new V3(), Z = new V3(0, 0, 1), up = new V3(0, 1, 0), no = [0, 1, 0], R = Math.random
 // goo is bright paint, never blood: pink for apes, violet for the listeners, cyan for the war bots
 export const GOOS = { ape: new THREE.Color(1, .07, .42), mon: new THREE.Color(.42, .03, 1), bot: new THREE.Color(.02, .75, .95) }, STRAW = new THREE.Color(.55, .52, .46), WATERC = new THREE.Color(.35, .6, .6), SPARK = new THREE.Color(5, 1.5, .18)
-const NB = 380, ND = 200, NT = 14, NG = 8, NS = 96
+const NB = 380, ND = 200, NT = 28, NG = 8, NS = 96
 export class FX {
   constructor(scene) { this.gore = true; this.later = []
     this.mat = new THREE.ShaderMaterial({ uniforms: { ...G, uE: { value: new V3(1, 1, 1) } }, vertexShader: `varying vec3 vC,vN,vW;void main(){vC=instanceColor;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(instanceMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `uniform vec3 uE;varying vec3 vC,vN,vW;void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vW);float s=pow(max(dot(reflect(-V,N),normalize(vec3(.3,.9,.2))),0.),24.);gl_FragColor=vec4(vC*(uE*.8+.25+max(0.,vC.r-2.))*(.65+.35*N.y)+s*(.15+.6*max(vC.r,max(vC.g,vC.b)))*(uE*.6+.1),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })
