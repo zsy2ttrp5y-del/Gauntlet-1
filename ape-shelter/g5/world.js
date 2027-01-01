@@ -14,10 +14,22 @@ export function noise(x, y, z) {
 export const MX = -33.5, MLEN = 133
 const bump = (s, c, w) => Math.exp(-(((s - c) / w) ** 2))
 export const mineZ = s => -1 + (5.5 * Math.sin(s * .047) + 2.2 * Math.sin(s * .11 + 1)) * smooth(3, 26, s) - 1.85 * smooth(3, 26, s) * .6
-export const mineY = s => -.075 * Math.max(0, s - 5) * smooth(4, 14, s) - .5 * Math.sin(s * .13) * smooth(8, 20, s) + 2.2 * bump(s, 70, 10)
-export const mineW = s => (2.5 + .5 * Math.sin(s * .21) + 5.2 * bump(s, 72, 9) + 1.6 * bump(s, 34, 5) + 3.4 * bump(s, 122, 8)) * Math.sqrt(clamp((MLEN - s) / 5, 0, 1))
-export const mineH = s => (3.3 + .3 * Math.sin(s * .17 + 2) + 5 * bump(s, 72, 9) + 1.4 * bump(s, 34, 5) + 2.6 * bump(s, 122, 8)) * Math.sqrt(clamp((MLEN - s) / 5, .02, 1))
-export function mineF(x, y, z) {
+export const mineY = s => -.075 * Math.max(0, s - 5) * smooth(4, 14, s) - .5 * Math.sin(s * .13) * smooth(8, 20, s) + 2.2 * bump(s, 70, 10) - 2.7 * bump(s, 98, 5) + 1.15 * bump(s, 108, 3.4) // the last two make the flooded bowl and its rim
+export const mineW = s => (2.5 + .5 * Math.sin(s * .21) + 5.2 * bump(s, 72, 9) + 1.6 * bump(s, 34, 5) + 2.4 * bump(s, 98, 6) + 3.4 * bump(s, 122, 8)) * Math.sqrt(clamp((MLEN - s) / 5, 0, 1))
+export const mineH = s => (3.3 + .3 * Math.sin(s * .17 + 2) + 5 * bump(s, 72, 9) + 1.4 * bump(s, 34, 5) + 3.1 * bump(s, 98, 5.2) - .9 * bump(s, 108, 3.4) + 2.6 * bump(s, 122, 8)) * Math.sqrt(clamp((MLEN - s) / 5, .02, 1))
+// standing water: a flat surface between two shores. wet() says how far under it a point is (negative: above)
+export const WATER = { y: -7.32, s0: 92.2, s1: 107.4 }
+export const wet = (x, y, z) => { const s = MX - x; return s > WATER.s0 && s < WATER.s1 ? WATER.y - y : -9 }
+// the powder store: a side cave behind a plug of rubble, off the wide part at 34 m
+export const CAVE = { s: 34, v0: 3.4, v1: 11.8 }
+const caveW = v => 1.35 + 1.9 * bump(v, 9, 1.7), caveH = v => 2.6 + 1.3 * bump(v, 9, 1.8)
+export function caveF(x, y, z) {
+  const a = x - (MX - CAVE.s), v = z - mineZ(CAVE.s); if (v < CAVE.v0 - .5 || v > CAVE.v1 + .3 || Math.abs(a) > 4.4) return -9
+  const w = caveW(v), h = caveH(v), fy = mineY(CAVE.s), b = y - fy - h * .42, hh = b > 0 ? h * .58 : h * .62, rho = Math.hypot(a / w, b / hh), n = noise(x * .55, y * .6, z * .55) * .3 + noise(x * 1.35 + 9, y * 1.5, z * 1.35) * .17 + Math.abs(noise(x * 2.9, y * 3.3 + 5, z * 2.9)) * .09
+  return Math.min((1 - rho) * Math.min(w, hh) * .85 + (n - .1) * .8, y - fy - noise(x * .8, 3, z * .8) * .07 - noise(x * 2.3, 7, z * 2.3) * .025, CAVE.v1 + n * .8 - v, v - CAVE.v0 + .5)
+}
+export const mineF = (x, y, z) => { const d = mainF(x, y, z), s = MX - x; return s > 29.4 && s < 38.6 ? Math.max(d, caveF(x, y, z)) : d }
+export function mainF(x, y, z) {
   const s = MX - x; if (s < 0) return s; if (s > MLEN) return MLEN - s
   const w = mineW(s), h = mineH(s), fy = mineY(s), a = z - mineZ(s), b = y - fy - h * .42
   const hh = b > 0 ? h * .58 : h * .62, rho = Math.hypot(a / (w + .01), b / hh)
@@ -214,24 +226,38 @@ export function build(meshes = true) {
   // ===== mine =====
   area = 2; const rs = rng(77)
   if (meshes) { const NS = 340, NA = 60, T = TILE.rock
-    const sv = s => Math.min(s, MLEN - .02), pt = (s, a) => { const x = MX - sv(s), w = mineW(sv(s)), h = mineH(sv(s)), cz = mineZ(sv(s)), cy = mineY(sv(s)) + Math.max(.02, h * .38), da = Math.cos(a), db = Math.sin(a); let lo = 0, hi = Math.max(w, h) * 1.6 + 1; let r = 0; while (r < hi && mineF(x, cy + db * r, cz + da * r) > 0) r += .06; lo = Math.max(0, r - .06); hi = r; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; mineF(x, cy + db * m, cz + da * m) > 0 ? lo = m : hi = m } return [x, cy + db * lo, cz + da * lo, lo] }
+    const sv = s => Math.min(s, MLEN - .02), pt = (s, a) => { const x = MX - sv(s), w = mineW(sv(s)), h = mineH(sv(s)), cz = mineZ(sv(s)), cy = mineY(sv(s)) + Math.max(.02, h * .38), da = Math.cos(a), db = Math.sin(a); let lo = 0, hi = Math.max(w, h) * 1.6 + 1; let r = 0; while (r < hi && mainF(x, cy + db * r, cz + da * r) > 0) r += .06; lo = Math.max(0, r - .06); hi = r; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; mainF(x, cy + db * m, cz + da * m) > 0 ? lo = m : hi = m } return [x, cy + db * lo, cz + da * lo, lo] }
     for (let ch = 0; ch < 10; ch++) { const s0 = ch * NS / 10; batches.set('2|rock' + ch, { area: 2, m: 'rock', pos: [], nrm: [], uv: [], col: [], idx: [] })
       const A = batches.get('2|rock' + ch), P = [], N = []
-      for (let j = 0; j <= NS / 10; j++) for (let i = 0; i <= NA; i++) { const s = (s0 + j) / NS * MLEN, q = pt(s, i / NA * 6.28318), e = .05, g = (a, b, c) => mineF(q[0] + a, q[1] + b, q[2] + c); let n = [g(e, 0, 0) - g(-e, 0, 0), g(0, e, 0) - g(0, -e, 0), g(0, 0, e) - g(0, 0, -e)]; if (s < .1) n[0] = 0; const l = Math.hypot(...n) || 1; n = n.map(x => x / l); P.push(q); N.push(n) }
+      for (let j = 0; j <= NS / 10; j++) for (let i = 0; i <= NA; i++) { const s = (s0 + j) / NS * MLEN, q = pt(s, i / NA * 6.28318), e = .05, g = (a, b, c) => mainF(q[0] + a, q[1] + b, q[2] + c); let n = [g(e, 0, 0) - g(-e, 0, 0), g(0, e, 0) - g(0, -e, 0), g(0, 0, e) - g(0, 0, -e)]; if (s < .1) n[0] = 0; const l = Math.hypot(...n) || 1; n = n.map(x => x / l); P.push(q); N.push(n) }
       const w = NA + 1; { const B = A; const map = new Map(), vid = k => { let v = map.get(k); if (v === undefined) { const q = P[k], n = N[k], i = k % w, j = (k - i) / w, sh = .75 + .25 * noise(q[0] * .3, q[1] * .3, q[2] * .3), t = [sh, sh * .97, sh * .92]; v = V(B, q, n, i / NA * 6, (s0 + j) / NS * MLEN / T, t); map.set(k, v) } return v }
-        for (let j = 0; j < NS / 10; j++) for (let i = 0; i < NA; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; B.idx.push(vid(a), vid(c), vid(b), vid(b), vid(c), vid(d)) } } } }
+        for (let j = 0; j < NS / 10; j++) for (let i = 0; i < NA; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; if ([a, b, c, d].every(k => caveF(...P[k].slice(0, 3)) > -.02)) continue; B.idx.push(vid(a), vid(c), vid(b), vid(b), vid(c), vid(d)) } } }
+    { batches.set('2|rockS', { area: 2, m: 'rock', pos: [], nrm: [], uv: [], col: [], idx: [] }); const B = batches.get('2|rockS'), NV = 44, NB = 46, X = MX - CAVE.s, Z0 = mineZ(CAVE.s), id = [], at = []
+      for (let j = 0; j <= NV; j++) for (let i = 0; i <= NB; i++) { const v = Math.min(CAVE.v1 + .25, mix(CAVE.v0 - .4, CAVE.v1 + .3, j / NV)), a = i / NB * 6.28318, da = Math.cos(a), db = Math.sin(a), cy = mineY(CAVE.s) + caveH(v) * .38; let r = 0; while (r < 5 && caveF(X + da * r, cy + db * r, Z0 + v) > 0) r += .05; let lo = Math.max(0, r - .05), hi = r; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; caveF(X + da * m, cy + db * m, Z0 + v) > 0 ? lo = m : hi = m } const q = [X + da * lo, cy + db * lo, Z0 + v], e = .05, g = (x, y, z) => caveF(q[0] + x, q[1] + y, q[2] + z); let n = [g(e, 0, 0) - g(-e, 0, 0), g(0, e, 0) - g(0, -e, 0), g(0, 0, e) - g(0, 0, -e)]; const l = Math.hypot(...n) || 1; n = n.map(x => x / l); const sh = .75 + .25 * noise(q[0] * .3, q[1] * .3, q[2] * .3); at.push(q); id.push(V(B, q, n, i / NB * 4, v / T, [sh, sh * .97, sh * .92])) }
+      for (let j = 0; j < NV; j++) for (let i = 0; i < NB; i++) { const a = j * (NB + 1) + i, b = a + 1, c = a + NB + 1, d = c + 1; if ([a, b, c, d].every(k => mainF(...at[k]) > .03)) continue; B.idx.push(id[a], id[c], id[b], id[b], id[c], id[d]) } } }
   const mp = (s, a = 0, b = 0) => [MX - s, mineY(s) + b, mineZ(s) + a]
   // stone face around the entrance
   for (const [z, w] of [[-4.6, 4.2], [2.6, 4.2]]) box('conc', [MX - .05, 2.2, z], [.3, 4.8, w], { solid: false, t: .4 }); box('conc', [MX - .05, 4, -1], [.3, 2, 3.02], { solid: false, t: .4 })
   let nl = 0; for (let s = 3; s < 128; s += 6.5) { const w = mineW(s), h = mineH(s), big = w > 3.7; const ang = Math.atan2(mineZ(s + .5) - mineZ(s - .5), 1), ry = ang, C = Math.cos(ry), S = Math.sin(ry)
     if (!big) { let hw = Math.min(w * .84, 2.5); const top = Math.min(h * .84, 2.75), at = a => [MX - s + a * S * 1, mineY(s), mineZ(s) + a * C], cc = [.62, .5, .38].map(v => v * (.85 + rs() * .3))
       for (const k of [-1, 1]) { const q = at(k * hw); box('wood', [q[0], q[1] + top / 2 - .1, q[2]], [.22, top + .2, .22], { r: [k * -.05, ry, 0], c: cc, climb: 1 }); const e = at(k * (hw - .3)); box('wood', [e[0], e[1] + top - .3, e[2]], [.12, .75, .12], { r: [k * .75, ry, 0], c: cc, climb: 1 }) } const q = at(0); box('wood', [q[0], q[1] + top + .1, q[2]], [.26, .26, hw * 2 + .5], { r: [0, ry, (rs() - .5) * .04], c: cc, climb: 1 })
-      if (nl++ % 2 == 0) lamp(2, q[0] + .3, q[1] + top - .42, q[2], q[1] + top, WARM, 5.2, 11) }
-    else if (Math.abs(s - 72) < 9) { const top = ray(MX - s, mineY(s) + 1.5, mineZ(s), 0, 1, 0, 12) + 1.5; lamp(2, MX - s, mineY(s) + Math.min(4.6, top - 1), mineZ(s), mineY(s) + top, s > 72 ? COOL : WARM, 13, 14) } else { const top = mineH(s) * .8; lamp(2, MX - s, mineY(s) + top - .7, mineZ(s), mineY(s) + top + .5, WARM, 6, 11) } }
+      const dark = s > 44 && s < 62 || s > 103; if (nl++ % 2 == 0 && !dark && !(s > 92 && s < 104)) lamp(2, q[0] + .3, q[1] + top - .42, q[2], q[1] + top, WARM, 5.2, 11) }
+    else if (Math.abs(s - 72) < 9) { const top = ray(MX - s, mineY(s) + 1.5, mineZ(s), 0, 1, 0, 12) + 1.5; lamp(2, MX - s, mineY(s) + Math.min(4.6, top - 1), mineZ(s), mineY(s) + top, s > 72 ? COOL : WARM, 13, 14) } else if (s < 100) { const top = mineH(s) * .8; lamp(2, MX - s, mineY(s) + top - .7, mineZ(s), mineY(s) + top + .5, WARM, 6, 11) } }
   // rails, sleepers, carts
   if (meshes) for (const k of [-.36, .36]) for (let s = .6; s < 112; s += 1.4) { const a = mp(s, k + .0, .1), b = mp(s + 1.4, k, .1); rod('metal', a, b, .032, { c: [.5, .42, .36], n: 6 }) } if (meshes) for (let s = .8; s < 112; s += .8) { const q = mp(s, 0, .035); box('wood', q, [.2, .09, 1.15], { r: [0, Math.atan2(mineZ(s + .5) - mineZ(s - .5), 1), 0], c: [.4, .32, .25], solid: false, t: 1 }) }
   const cart = s => { const q = mp(s), r = [0, Math.atan2(mineZ(s + .5) - mineZ(s - .5), 1), 0]; box('paint', [q[0], q[1] + .42, q[2]], [1.3, .1, .8], { r, c: [.4, .2, .12] }); for (const [a, b, sx, sz] of [[0, .42, 1.4, .06], [0, -.42, 1.4, .06], [.68, 0, .06, .9], [-.68, 0, .06, .9]]) { const C = Math.cos(r[1]), S = Math.sin(r[1]); box('paint', [q[0] + a * C + b * S, q[1] + .72, q[2] - a * S + b * C], [sx, .6, sz], { r, c: [.45, .24, .14], climb: 1 }) } for (const a of [-.4, .4]) for (const b of [-.36, .36]) { const C = Math.cos(r[1]), S = Math.sin(r[1]); lathe('metal', [q[0] + a * C + b * S, q[1] + .24, q[2] - a * S + b * C], [[0, -.04], [.15, -.04], [.15, .04], [0, .04]], { r: [Math.PI / 2, r[1], 0].map((v, i) => i == 1 ? 0 : v), c: DARK, n: 14 }) } }
   cart(22); cart(78); for (const [s, a, sz] of [[10, 1.7, .6], [35, -2.6, .8], [36, -2.2, .6], [66, 4.5, 1], [67.3, 4.7, .8], [67, 4.5, .6], [80, -4.6, 1], [118, 3, .9], [120, 3.4, .7]]) { const q = mp(s, a); q[1] -= ray(q[0], q[1] + 1.2, q[2], 0, -1, 0, 4) - 1.2 < 2 ? ray(q[0], q[1] + 1.2, q[2], 0, -1, 0, 4) - 1.2 : 0; crate(q[0], q[1] - .03 + (sz == .6 && s == 67 ? .9 : 0), q[2], sz, s) }
+  // flooded part: work lamps on the walls that shine teal over the water
+  for (const [s, k] of [[95, 1], [100.5, -1]]) { const y = WATER.y + 1.15, t = ray(MX - s, y, mineZ(s), 0, 0, k, 8), z = mineZ(s) + k * (t - .12); box('metal', [MX - s, y, z], [.22, .32, .12], { c: DARK, solid: false }); glow([MX - s, y, z - k * .07], [.14, .22, .04], [.5, 2.6, 2.4]); light(2, [MX - s, y, z - k * .4], [.35, 1, .92], 6.5, 10) }
+  // powder store: a timber doorway, a lantern inside and the warning over it
+  { const X = MX - CAVE.s, Y = mineY(CAVE.s), Z = mineZ(CAVE.s), cc = [.5, .4, .3]; const wz = k => { const t = ray(X + k, Y + 1.6, Z, 0, 0, 1, 9); return Z + Math.min(t, 5.4) }, L = Math.min(wz(-1.75), 5.2 + Z), Rr = Math.min(wz(1.75), 5.2 + Z), zf = Math.min(L, Rr) - .12; for (const k of [-1, 1]) box('wood', [X + k * 1.5, Y + 1.2, zf + .8], [.36, 2.9, 1.7], { c: cc, climb: 1, r: [0, 0, k * .03], t: .3 }); box('wood', [X, Y + 2.62, zf + .75], [3.8, .4, 1.7], { c: cc, climb: 1, t: .3 }); sign('tnt', [X, Y + 2.62, zf - .11], Math.PI, 2.1, .34); lamp(2, X + .5, Y + 2.25, Z + 9, Y + 3.7, WARM, 5, 8)
+    crate(X - .55, Y, Z + 11.1, 1.15, .2); crate(X + .7, Y, Z + 11, 1, -.25); crate(X + .05, Y + 1.12, Z + 11.15, .95, .5); crate(X - 1.55, Y, Z + 10.5, .7, .8)
+    // the plug: these are switched off when it is blown open
+    spots.rubble = [[-.75, .45, 5.35, 1.15], [.7, .4, 5.3, 1.1], [0, 1.15, 5.45, 1.2], [-.8, 1.65, 5.5, 1], [.85, 1.6, 5.45, 1.05], [.05, 2.15, 5.5, 1.1], [-.1, .35, 5.8, 1]].map(([a, b, v, z], i) => solid([X + a, Y + b, Z + v], [z, z * .86, z * .9], [i * .7, i * 1.3, i], { snd: 'rock', nb: 1, tag: 'rub' })) }
+  // dynamite boxes: game.js draws them, sets them off and brings them back
+  spots.tnt = [[30.5, -2.5], [37.6, 2.4], [40.3, 2.1], [51, 1.35], [58.5, -1.75], [65.5, -4.2], [73, 5.2], [77.5, 3.6], [86.5, 1.7], [111, 1.5], [117, -3.2], [124.5, 4.2]].map(([s, a], i) => { const q = mp(s, a), f = ray(q[0], q[1] + 1.2, q[2], 0, -1, 0, 5); q[1] += 1.2 - f + .23; const ry = i * 1.9 % 3.1; return { s, p: q, ry, q: solid(q, [.66, .46, .5], [0, ry, 0], { snd: 'wood', nb: 1, tag: 'tnt' }) } })
+  // tall crates: a low step beside a high one that only something with hands can get up on
+  for (const [s, a, k] of [[47.5, -1.45, 1], [55, 1.45, -1], [67.5, 3.4, -1], [75.5, -4.2, 1], [88.5, -1.6, 1], [113.5, -2, 1], [121.5, 2.6, -1]]) { const put = (s, a, z, r) => { const q = mp(s, a), f = ray(q[0], q[1] + 2.2, q[2], 0, -1, 0, 6); crate(q[0], q[1] + 2.2 - f - .04, q[2], z, r) }; put(s, a, 1.7, .06 * k); put(s + 1.36, a + k * .1, .86, -.1 * k) }
   sign('danger', [MX - .24, 3.35, -1], -Math.PI / 2, 2.4, .5)
   // ===== shop =====
   area = 3; const Q = SP, red = [.38, .1, .065], WH = [.74, .75, .74], cr = { corr: .3, tv: .4 }, hs = d => HALLS.filter(h => h.d == d)
@@ -253,6 +279,7 @@ export function build(meshes = true) {
   index()
   // ore spots on the mine walls
   const ro = rng(4242); let tries = 0; while (ores.length < 170 && tries++ < 4000) { const s = 5 + ro() * 126, a = ro() * 3.6 - .23, x = MX - s, cy = mineY(s) + Math.max(.9, mineH(s) * .36), da = Math.cos(a), db = Math.sin(a), t = ray(x, cy, mineZ(s), 0, db, da, 14); if (t > 13) continue; const p = [x, cy + db * t, mineZ(s) + da * t]; if (dist(...p) < -.05 || hit) continue; const fy = mineY(s); if (p[1] > fy + 2.9 && ro() < .72) continue; if (p[1] < fy + .25) continue; if (ores.some(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < 1.15)) continue; const n = normal(...p, [0, 0, 0], .12); ores.push({ p, n, r: ro() * 6.28, k: .85 + ro() * .4 }) }
+  tries = 0; while (ores.length < 186 && tries++ < 800) { const v = 7 + ro() * 4, a = ro() * 6.283, X = MX - CAVE.s, Z = mineZ(CAVE.s) + v, cy = mineY(CAVE.s) + 1.3, da = Math.cos(a), db = Math.sin(a), t = ray(X, cy, Z, da, db, 0, 6); if (t > 5) continue; const p = [X + da * t, cy + db * t, Z]; if (hit || p[1] < mineY(CAVE.s) + .3 || ores.some(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < .95)) continue; ores.push({ p, n: normal(...p, [0, 0, 0], .12), r: ro() * 6.28, k: 1.1 + ro() * .5 }) }
   spots.spawn = [0, 1.55]
 }
 // Run a few builder calls and hand back just what they made (used for the gun, pickaxe and ore).

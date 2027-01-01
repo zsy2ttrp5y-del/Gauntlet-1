@@ -11,7 +11,7 @@ export async function loadTextures(aniso, tick) { // the texture objects exist a
   const n = ['conc', 'floor', 'paint', 'enamel', 'metal', 'wood', 'rock', 'gravel', 'cloth', 'camo', 'fur', 'plas', 'hick', 'forge']; let k = 0
   await Promise.all(n.flatMap(x => ['a', 'n'].map(s => new Promise((ok, no) => { const t = TL.load(`${base}../tex-a/${x}_${s}.webp`, () => { tick(++k / n.length / 2); ok() }, undefined, () => no(Error('picture ' + x))); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.flipY = false; if (s == 'a') t.colorSpace = THREE.SRGBColorSpace; tex[x + '_' + s] = t }))))
 }
-const COMMON = `
+export const COMMON = `
 uniform vec3 lampP,lampD,fogC;uniform float lampI,fogD;uniform vec3 fp[2];uniform vec3 fc[2];varying vec3 vW,vN;
 vec3 bump(vec3 N,vec2 uv,vec3 t,float k){vec3 a=dFdx(vW),b=dFdy(vW);vec2 c=dFdx(uv),d=dFdy(uv);vec3 p=cross(b,N),q=cross(N,a);vec3 T=p*c.x+q*d.x,B=p*c.y+q*d.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-14));vec2 n=(t.xy*2.-1.)*k;return normalize(T*m*n.x+B*m*n.y+N);}
 float ggx(vec3 N,vec3 V,vec3 L,float r){vec3 H=normalize(L+V);float a=r*r;a=max(a*a,.002);float h=max(dot(N,H),0.),d=h*h*(a-1.)+1.;return a/(d*d)*.25/max(.12,mix(1.,dot(L,H)*dot(L,H)*4.,.6));}
@@ -19,7 +19,7 @@ vec3 live(vec3 N,vec3 V,vec3 alb,float r,vec3 sp){vec3 o=vec3(0.);
  if(lampI>0.){vec3 l=lampP-vW;float d2=dot(l,l);vec3 L=l*inversesqrt(d2);float c=smoothstep(.72,.96,dot(-L,lampD)),n=max(dot(N,L),0.);o+=(alb+sp*ggx(N,V,L,r))*n*c*lampI/(d2+3.2)*vec3(1.,.93,.8);}
  for(int i=0;i<2;i++){vec3 l=fp[i]-vW;float d2=dot(l,l);if(d2<90.){vec3 L=l*inversesqrt(d2);o+=(alb+sp*ggx(N,V,L,r))*max(dot(N,L),0.)*fc[i]/(d2+.15);}}return o;}
 vec3 fogged(vec3 c){float d=distance(vW,cameraPosition);return mix(fogC,c,exp(-d*fogD-d*d*fogD*fogD*.35));}`
-const TAIL = `
+export const TAIL = `
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 `
@@ -104,17 +104,17 @@ export async function loadModels() {
 // Skins: change these colours (or swap tex.camo_a) to re-skin the soldier.
 export const SKINS = [{ fur: [.036, .032, .032], skin: [1, 1, 1], band: [.75, .06, .04] }, { fur: [.075, .04, .022], skin: [1.15, .95, .85], band: [.04, .25, .8] }, { fur: [.12, .115, .11], skin: [.8, .8, .82], band: [.85, .55, .03] }, { fur: [.05, .026, .015], skin: [1.25, 1.05, .9], band: [.1, .6, .15] }]
 export function character(kind = 'ape', skin = SKINS[0]) {
-  const d = kind == 'dum'; const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...G, FA: { value: tex.fur_a }, FN: { value: tex.fur_n }, CA: { value: tex[d ? 'cloth_a' : 'camo_a'] }, CN: { value: tex[d ? 'cloth_n' : 'camo_n'] }, bones: { value: new Float32Array(240) }, uE: { value: new V3(.4, .4, .4) }, uD: { value: new V3(0, 1, 0) }, uF: { value: new V3(...skin.fur) }, uS: { value: new V3(...skin.skin) }, uB: { value: new V3(...skin.band) }, uK: { value: new V3(...(d ? [.95, .68, .4] : [1, 1, 1])) }, hurt: { value: 0 }, mine: { value: 0 } },
+  const d = kind != 'ape', T = { ape: 'camo', mon: 'rock', bot: 'paint' }[kind], ts = { ape: '.42', mon: '.9', bot: '.8' }[kind]; const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...G, FA: { value: tex.fur_a }, FN: { value: tex.fur_n }, CA: { value: tex[T + '_a'] }, CN: { value: tex[T + '_n'] }, bones: { value: new Float32Array(240) }, uE: { value: new V3(.4, .4, .4) }, uD: { value: new V3(0, 1, 0) }, uF: { value: new V3(...skin.fur) }, uS: { value: new V3(...skin.skin) }, uB: { value: new V3(...skin.band) }, uK: { value: new V3(...(kind == 'mon' ? [1.5, 1.25, 1.6] : kind == 'bot' ? [.5, .42, .22] : [1, 1, 1])) }, glow: { value: 1 }, hurt: { value: 0 }, mine: { value: 0 } },
     vertexShader: `uniform mat4 bones[15];uniform vec3 uE,uD;attribute vec4 kd,col,bn;varying vec4 vK,vC;varying float vB;varying vec3 vW,vN,vL,vLn;void main(){mat4 M=bones[int(bn.x)]*(1.-bn.z/255.)+bones[int(bn.y)]*(bn.z/255.);vec4 w=modelMatrix*(M*vec4(position,1.));vW=w.xyz;vN=mat3(modelMatrix)*(mat3(M)*normal);vL=position;vLn=normal;vK=kd;vC=col;vB=bn.w;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform sampler2D FA,FN,CA,CN;uniform vec3 uE,uD,uF,uS,uB,uK;uniform float hurt,mine;varying float vB;varying vec4 vK,vC;varying vec3 vL,vLn;${COMMON}
+    fragmentShader: `uniform sampler2D FA,FN,CA,CN;uniform vec3 uE,uD,uF,uS,uB,uK;uniform float hurt,mine,glow;varying float vB;varying vec4 vK,vC;varying vec3 vL,vLn;${COMMON}
 void main(){if(mine>.5&&vL.y>.74&&distance(vW,cameraPosition)<.4)discard;vec3 Ng=normalize(vN),V=normalize(cameraPosition-vW);if(dot(Ng,V)<-.35)Ng=-Ng;vec3 D=uD,E=uE*(vC.a*.85+.15)*(.62+.38*clamp(dot(Ng,D)*1.4+.3,0.,1.6));vec3 w=abs(vLn);vec2 u=w.x>w.z?vL.zy:vL.xy;if(w.y>.8)u=vL.xz;
  float gear=vK.w,eye=max(0.,1.-vK.x-vK.y-vK.z-vK.w),band=smoothstep(.35,.65,vB);
- vec3 f=texture2D(FA,u/.28).rgb,fn=texture2D(FN,u/.28).rgb,cm=texture2D(CA,u/${d ? '.35' : '.42'}).rgb,kn=texture2D(CN,u/${d ? '.35' : '.42'}).rgb;
+ vec3 f=texture2D(FA,u/.28).rgb,fn=texture2D(FN,u/.28).rgb,cm=texture2D(CA,u/${ts}).rgb,kn=texture2D(CN,u/${ts}).rgb;
  vec3 fur=uF*(.35+1.9*f.r)*vC.rgb*(255./150.),skin=vC.rgb*vC.rgb*uS*1.0,clo=cm*uK*vC.rgb*(255./150.),ge=vC.rgb*vC.rgb*1.1;ge=mix(ge,uB*(.6+.5*kn.x),band);
  vec3 a=fur*vK.x+skin*vK.y+clo*vK.z+ge*clamp(gear+eye,0.,1.);vec3 n=mix(vec3(.5,.5,1.),fn,vK.x*.8);n=mix(n,kn,clamp(vK.z+band+gear*.35,0.,1.));vec3 N=bump(Ng,u,n,1.);float r=vK.x*.62+vK.y*.5+vK.z*.9+gear*.5+eye*.1;r=clamp(r,.08,1.);
- ${d ? 'float tr=length(vL.xy-vec2(0.,1.05));if(vL.z<-.05&&vL.y<1.27&&(tr<.035||tr>.065&&tr<.095||tr>.125&&tr<.155))a=mix(a,vec3(.5,.02,.012),.55+.4*cm.r);' : 'if(eye>.5&&vL.y<1.5){float er=length(vec2(abs(vL.x)-.0355,vL.y-1.4495));a=er<.0042?vec3(.004):er<.0092?mix(vec3(.1,.036,.008),vec3(.03,.01,.004),smoothstep(.004,.0092,er)):vec3(.02,.013,.01);r=.2;}'}
- a=mix(a,vec3(.6,.02,.03),hurt*.6);
- ${lit('a', 'r', 'vec3(.04+.1*eye)')}float rim=pow(1.-abs(dot(Ng,V)),3.);c+=E*rim*vK.x*(uF*2.+.02)*(.4+f.r)*(.5+.5*dot(Ng,D));gl_FragColor=vec4(fogged(c),1.);${TAIL}}` })
+ ${d ? '' : `if(eye>.5&&vL.y<1.5){float er=length(vec2(abs(vL.x)-.0355,vL.y-1.4495));a=er<.0042?vec3(.004):er<.0092?mix(vec3(.1,.036,.008),vec3(.03,.01,.004),smoothstep(.004,.0092,er)):vec3(.02,.013,.01);r=.2;}`}
+ a=mix(a,vec3(${d ? '1.,1.,1.' : '1.,.12,.45'}),hurt*.5);${kind == 'bot' ? 'float rs=clamp((cm.r-cm.b)*7.-1.2,0.,1.);a=mix(a,cm*.6,rs*vK.z);r=mix(r,.42,vK.z*(1.-rs));' : ''}
+ ${lit('a', 'r', 'vec3(.04+.1*eye)')}${d ? 'c=mix(c,vC.rgb*vC.rgb*glow*(1.6+.5*sin(vL.y*40.+vL.x*30.)),step(.5,eye));' : ''}float rim=pow(1.-abs(dot(Ng,V)),3.);c+=E*rim*vK.x*(uF*2.+.02)*(.4+f.r)*(.5+.5*dot(Ng,D));gl_FragColor=vec4(fogged(c),1.);${TAIL}}` })
   return m
 }
 export function bodyMesh(kind, skin) { const m = character(kind, skin), low = new THREE.Mesh(MODELS[kind + 'Low'], m), hi = new THREE.Mesh(MODELS[kind], m), g = new THREE.Group(); low.visible = false; g.add(hi, low); g.traverse(x => { x.frustumCulled = false }); return { g, hi, low, m, b: m.uniforms.bones.value } }

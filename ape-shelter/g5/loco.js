@@ -14,7 +14,7 @@ export function sweep(from, d, r, slip) { // move a ball along d; stop at what i
 export function pushOut(c, r) { const D = dist(c.x, c.y, c.z) - r; if (D >= 0) return null; normal(c.x, c.y, c.z, n0); const n = new V3(...n0); c.addScaledVector(n, -D); return n }
 export const climbable = p => { const d = dist(p.x, p.y, p.z), s = W.hit; if (d > .15) return false; if (s) return !!s.climb; if (p.x > W.MX) return false; normal(p.x, p.y, p.z, n0); return n0[1] < .75 }
 export class Loco {
-  constructor() { this.o = new V3(); this.yaw = 0; this.v = new V3(); this.last = [new V3(), new V3()]; this.touch = [false, false]; this.grab = [null, null]; this.hist = []; this.lh = new V3(); this.fresh = true; this.onTap = () => {}; this.kick = new V3(); this.ghost = () => false }
+  constructor() { this.o = new V3(); this.yaw = 0; this.v = new V3(); this.last = [new V3(), new V3()]; this.touch = [false, false]; this.grab = [null, null]; this.hist = []; this.lh = new V3(); this.fresh = true; this.onTap = () => {}; this.kick = new V3(); this.ghost = () => false; this.wet = 0; this.ph = [null, null] }
   world(l, out = new V3()) { return out.copy(l).applyAxisAngle(up, this.yaw).add(this.o) }
   place(head, hl, yaw) { if (yaw !== undefined) this.yaw = yaw; this.o.copy(head).sub(new V3().copy(hl).applyAxisAngle(up, this.yaw)); this.v.set(0, 0, 0); this.hist = []; this.fresh = true; this.grab = [null, null] }
   turn(a, hl) { const h = this.world(hl); this.yaw += a; this.o.sub(h).applyAxisAngle(up, a).add(h); for (const l of this.last) l.sub(h).applyAxisAngle(up, a).add(h); this.v.applyAxisAngle(up, a); this.hist.forEach(q => q[1].applyAxisAngle(up, a)) }
@@ -26,7 +26,9 @@ export class Loco {
       if (this.grab[i]) { mv[i] = this.grab[i].clone().sub(T[i]); continue } if (this.ghost(T[i])) { was[i] = false; continue }
       const r = sweep(this.last[i], T[i].clone().sub(this.last[i]).add(g), HR, .03); if (r.hit) { mv[i] = (was[i] ? this.last[i] : r.p).clone().sub(T[i]); if (!was[i]) this.onTap(i, Math.min(1, T[i].distanceTo(this.last[i]) / dt / 5), r.hit.s ? r.hit.s.snd : r.hit.rock ? 'rock' : H.x < -6.8 || H.x > 6.8 ? 'paint' : 'conc') } }
     const m = new V3(), on = mv[0] || mv[1]; if (mv[0] && mv[1]) m.copy(mv[0]).add(mv[1]).multiplyScalar(.5); else if (on) m.copy(on)
-    if (on) this.v.set(0, 0, 0); else { this.v.y -= 9.8 * dt; m.addScaledVector(this.v, dt) } if (this.kick.lengthSq() > 1e-5) { this.v.add(this.kick); this.kick.set(0, 0, 0) }
+    if (on) this.v.set(0, 0, 0); else { this.v.y -= 9.8 * dt * (1 - this.wet * 1.08); m.addScaledVector(this.v, dt) } if (this.kick.lengthSq() > 1e-5) { this.v.add(this.kick); this.kick.set(0, 0, 0) }
+    // swimming: hands pulling through water push you the other way
+    for (const i of [0, 1]) { const q = hands[i].clone().sub(hl).applyAxisAngle(up, this.yaw), o = this.ph[i]; this.ph[i] = q; if (!o || on || !(W.wet(T[i].x, T[i].y, T[i].z) > 0)) continue; const u = q.clone().sub(o).divideScalar(dt); if (u.length() < 9) this.v.addScaledVector(u, -Math.min(.3, dt * 5.5 * Math.min(1, u.length() / 1.2))) } if (this.wet > 0) this.v.multiplyScalar(Math.exp(-1.5 * this.wet * dt))
     const h = sweep(this.lh, H.clone().add(m).sub(this.lh), HEADR, 1), np = h.p; let ground = false; const no = n => { const k = this.v.dot(n); if (k < 0) this.v.addScaledVector(n, -k); if (n.y > .6) ground = true }; if (h.hit) no(h.hit.n)
     for (let k = 0; k < 3; k++) { const b = np.clone(); b.y += BODYY; const c = b.clone(), n = pushOut(b, BODYR); if (!n) break; np.add(b.sub(c)); no(n) } const n2 = pushOut(np, HEADR); if (n2) no(n2)
     if (ground && !on) { const f = Math.exp(-7 * dt); this.v.x *= f; this.v.z *= f } this.ground = ground
