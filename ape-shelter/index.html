@@ -37,6 +37,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;font-size:1
 #stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;background:#ffffff1c}#knob{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#ffffff70}
 @media(max-height:520px){h1{font-size:36px}#card>p{display:none}dl{font-size:15px}.row{margin-bottom:8px}}
 @media(max-width:700px){#fps{top:calc(max(12px,env(safe-area-inset-top)) + 28px)}#stats{gap:11px;font-size:17px}#hpb{width:64px}#note{bottom:270px}#menu{background:linear-gradient(0deg,#0a0c0bF0 40%,#0a0c0b40)}}
+#fpv{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 40px rgba(0,0,0,.75);background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px)}#fpv i{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border:2px solid rgba(140,255,160,.75);border-radius:50%}#fpv span{position:absolute;left:0;right:0;bottom:13%;text-align:center;font-weight:700;color:#9dffb0;text-shadow:0 1px 3px #000;white-space:pre}#fpv[hidden]{display:none}
 #gate{position:fixed;inset:0;z-index:9;display:flex;overflow:auto;padding:20px;touch-action:pan-y;background:radial-gradient(circle at 50% 30%,#1d2321,var(--pit) 70%)}
 #pad{margin:auto;width:min(380px,100%);text-align:center}#pad h1{font-size:46px;margin:0 0 4px}#pad p{margin:0;min-height:1.35em}
 #boxes{display:flex;gap:8px;justify-content:center;margin:16px 0}#boxes i{width:46px;height:58px;border-radius:4px;background:#ffffff14;border-bottom:3px solid #ffffff40;font:700 36px/56px "Saira Condensed","Arial Narrow",sans-serif}#boxes i.on{border-color:var(--sun)}
@@ -49,7 +50,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;font-size:1
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="stats"><span><b id="coins">25</b> coins</span><span>Ore <b id="sack">0 / 0 / 0</b></span><span>Ammo <b id="ammo">12</b></span><div id="hpb"><div id="hp"></div></div></div>
-  <div id="board" role="status" hidden></div><div id="noise"><span>Noise</span><div id="earb"><div id="ear"></div></div></div><div id="fps"></div><div id="dot"></div><div id="note" role="status" hidden></div>
+  <div id="fpv" hidden><i></i><span></span></div><div id="board" role="status" hidden></div><div id="noise"><span>Noise</span><div id="earb"><div id="ear"></div></div></div><div id="fps"></div><div id="dot"></div><div id="note" role="status" hidden></div>
   <div id="paused" hidden>Click the game to look around again</div>
   <div id="typing" hidden>Typing on the computer. Use your letters, arrows, Enter and Backspace.<button id="done">Done</button></div>
   <div id="slots"><button id="s1">Blaster</button><button id="s2">Pickaxe</button><button id="s0">Hands</button></div>
@@ -57,27 +58,27 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin:0;font-size:1
   <div id="touch" hidden><button id="tc">Climb</button><button id="tj">Leap</button><button id="tf">Use</button></div>
 </div>
 <div id="warn"><div id="wbox"><h2>Before you play</h2>
-  <p>This game has shooting, explosions, and monsters that hunt you in the dark and grab you. There are sudden loud sounds.</p>
+  <p>This game has a war with shooting, bombers, helicopters and big explosions, and monsters that hunt you in the dark and grab you. There are sudden loud sounds and flashes.</p>
   <p>Things burst into bright cartoon goo that sticks to the walls. There is no blood. You can turn the goo or the monsters off at any time.</p>
   <div class="row"><button id="wok">Continue</button><button id="wno">Continue with goo off</button></div></div></div>
 <div id="gate"><div id="pad"><h1>Ape shelter shooter</h1><p>Type the 6-digit code to play.</p><div id="boxes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p id="say" role="status"></p><div id="keys"></div></div></div>
 <div id="menu" hidden><div id="card">
   <h1>Ape shelter shooter</h1>
-  <p>Working title. Mine ore for gun coins, keep quiet in the dark, and if something hears you, run. Dynamite works on them.</p>
+  <p>Working title. You dig for a living. Then World War III starts, and they come for the miners.</p>
   <div id="load"><span>Loading the shelter</span><div id="track"><div id="bar"></div></div></div>
   <div id="go" hidden>
-    <div class="row"><button id="play">Play</button><button id="vr" hidden>Enter VR</button><button id="gore">Goo: on</button><button id="scare">Monsters: on</button><button id="mic">Mic: off</button></div>
+    <div class="row"><button id="play">Play</button><button id="vr" hidden>Enter VR</button><button id="gore">Goo: on</button><button id="scare">Monsters: on</button><button id="voice">Story: on</button><button id="mic">Mic: off</button></div>
     <p id="micn">Turn the mic on and the monsters hear you talk. Only how loud you are is measured, on this device. Your voice is never recorded or sent.</p>
-    <dl><dt>Move</dt><dd>W A S D or left thumb</dd><dt>Leap</dt><dd>Space, off floors and walls</dd><dt>Climb</dt><dd>Hold Shift by rock or ladders</dd><dt>Shoot, mine, press</dt><dd>Click, or Use</dd><dt>Swap</dt><dd>1 blaster, 2 pickaxe, 3 hands</dd><dt>Dynamite</dt><dd>F beside a box throws a stick</dd><dt>Sneak</dt><dd>Hold C to move quietly</dd><dt>Computer</dt><dd>Press E beside it to type</dd></dl>
-    <p id="ver">Version 8</p>
-    <p id="novr">VR needs a headset browser. In VR your hands do everything: pull along the floor to run, slap it to jump, push and pinch walls to climb. Grip only holds rails, ladders and beams.</p>
+    <dl><dt>Move</dt><dd>W A S D or left thumb</dd><dt>Leap</dt><dd>Space, off floors and walls</dd><dt>Climb</dt><dd>Hold Shift by rock or ladders</dd><dt>Shoot, mine, press</dt><dd>Click, or Use</dd><dt>Swap</dt><dd>1 weapon, 2 pickaxe, 3 hands, Q next weapon</dd><dt>Fly a drone</dt><dd>W A S D leans, mouse turns, Space and Shift climb and drop, click blows it up</dd><dt>Dynamite</dt><dd>F beside a box throws a stick</dd><dt>Sneak</dt><dd>Hold C to move quietly</dd><dt>Computer</dt><dd>Press E beside it to type</dd></dl>
+    <p id="ver">Version 9</p>
+    <p id="novr">VR needs a headset browser. In VR your hands do everything: pull along the floor to run, slap it to jump, push and pinch walls to climb. Grip only holds rails, ladders and beams. B swaps your weapon. Holding the drone remote, both sticks fly the drone.</p>
   </div>
 </div></div>
 <script type="module">
 const SALT = 'cf66620633f3e0becde0fd3eacdb8854', ROUNDS = 600000, WANT = 290, KEY = 'ape-shelter-open'
 const $ = q => document.querySelector(q), box = [...document.querySelectorAll('#boxes i')]; let code = '', busy = false
 const draw = () => box.forEach((b, i) => { b.textContent = i < code.length ? '\u2022' : ''; b.className = i === code.length ? 'on' : '' })
-const open = () => { removeEventListener('keydown', key); $('#gate').remove(); $('#menu').hidden = false; import('./g8/game.js').catch(() => { $('#load').textContent = 'The game could not load. Check the internet and reload the page.' }) }
+const open = () => { removeEventListener('keydown', key); $('#gate').remove(); $('#menu').hidden = false; import('./g9/game.js').catch(() => { $('#load').textContent = 'The game could not load. Check the internet and reload the page.' }) }
 async function check() { busy = true; $('#say').textContent = 'Checking...'; let ok = false
   try { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']), d = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(SALT.match(/../g), h => parseInt(h, 16)), iterations: ROUNDS }, k, 256)); ok = (d[0] << 2 | d[1] >> 6) === WANT } catch { code = ''; draw(); $('#say').textContent = 'This browser could not check the code. Try another one.'; busy = false; return }
   code = ''; if (ok) { try { localStorage.setItem(KEY, WANT) } catch { } return open() } draw(); $('#say').textContent = 'That code is not right. Try again.'; busy = false }
